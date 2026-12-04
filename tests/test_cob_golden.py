@@ -67,3 +67,27 @@ def test_single_coverage_has_no_secondary():
     ens = [e for e in fx.enrollments() if e.plan_id == "A"]
     o = determine_order(fx.surgery_claim(), ens)
     assert (o.primary, o.secondary) == ("A", None)
+
+
+def _pt(claim_id, day, amount):
+    from datetime import date
+
+    from duco.models import Claim, LineItem
+    return Claim(claim_id=claim_id, patient="priya", kind="outpatient_pt", service_date=date(2026, 11, day),
+                 line_items=[LineItem(description="PT", cpt="97110", amount=D(amount))], total=D(amount),
+                 icd10=["M54.50"])
+
+
+def test_deductible_credit_not_double_counted_across_claims():
+    """The ₹3,000 Priya paid on claim 1 sits in both Plan A's met amount (credited) and Plan B's own met amount;
+    Plan B must count it once: remaining = 15,000 − max(own 3,000, credit 10,000) = 5,000."""
+    rs = adjudicate_all([_pt("C1", 1, 3000), _pt("C2", 2, 20000)], fx.enrollments(), fx.policies(), fx.ledger())
+    assert rs[1].secondary.deductible_applied == D(5000)
+    assert sum(r.primary.paid + r.secondary.paid + r.patient_pays for r in rs) == D(23000)
+
+
+def test_pt_sublimit_is_annual():
+    led = fx.ledger()
+    rs = adjudicate_all([_pt("C1", 1, 20000), _pt("C2", 2, 20000)], fx.enrollments(), fx.policies(), led)
+    assert sum(r.primary.allowed for r in rs) == D(25000)          # Plan A annual sub-limit
+    assert sum(r.secondary.allowed for r in rs) == D(15000)        # Plan B annual sub-limit

@@ -3,8 +3,8 @@
 Every amount is a ``Decimal`` rounded to whole rupees (half-up) after each step. See docs/COB_RULES.md.
 
 Per-plan "normal benefit" (what the plan would pay if it were the only plan):
-  1. allowed     = min(billed, PT sub-limit)            (sub-limit applies to outpatient PT only)
-  2. deductible  = min(deductible remaining after credit, allowed)
+  1. allowed     = min(billed, PT sub-limit remaining)  (annual sub-limit, outpatient PT only)
+  2. deductible  = min(deductible − max(met on this plan, credit from other plan), allowed)
   3. coinsurance = (allowed - deductible) x (1 - plan share)
   4. cost share  = min(deductible + coinsurance, out-of-pocket max remaining)
   5. benefit     = min(allowed - cost share, floater sum insured remaining)
@@ -46,19 +46,26 @@ def normal_benefit(
     billed = rupees(claim.total)
 
     allowed = billed
-    if claim.kind == "outpatient_pt" and billed > policy.pt_sublimit:
-        allowed = rupees(policy.pt_sublimit)
-        steps.append(f"Allowed amount capped at the outpatient physiotherapy sub-limit {inr(allowed)} "
-                     f"(billed {inr(billed)}).")
+    if claim.kind == "outpatient_pt":
+        sublimit_left = max(ZERO, rupees(policy.pt_sublimit - acc.pt_allowed_used))
+        if billed > sublimit_left:
+            allowed = sublimit_left
+            steps.append(f"Allowed amount capped at the outpatient physiotherapy sub-limit remaining {inr(allowed)} "
+                         f"(annual {inr(policy.pt_sublimit)}, billed {inr(billed)}).")
+        else:
+            steps.append(f"Allowed amount {inr(allowed)}.")
     else:
         steps.append(f"Allowed amount {inr(allowed)}.")
 
+    # Deductible credit from the other plan and this plan's own met amount can include the same rupees
+    # (a member's earlier payment is posted to both plans), so count whichever is larger, never their sum.
     credit = rupees(deductible_credit) if policy.cob_deductible_credit else ZERO
-    ded_remaining = max(ZERO, rupees(policy.deductible - acc.deductible_met - credit))
+    satisfied = max(acc.deductible_met, credit)
+    ded_remaining = max(ZERO, rupees(policy.deductible - satisfied))
     ded = min(ded_remaining, allowed)
     steps.append(
         f"Deductible {inr(policy.deductible)}: {inr(acc.deductible_met)} already met on this plan"
-        + (f", {inr(credit)} credited from the other plan" if credit else "")
+        + (f", {inr(credit)} met under the other plan credited" if credit else "")
         + f" → {inr(ded)} applied."
     )
 
@@ -83,10 +90,12 @@ def normal_benefit(
                        cost_share=cost_share, normal_benefit=benefit, paid=benefit, deductible_credit=credit, steps=steps)
 
 
-def _post(ledger: Ledger, plan_id: str, member: str, pay: PlanPayment) -> None:
+def _post(ledger: Ledger, plan_id: str, member: str, pay: PlanPayment, kind: str) -> None:
     acc = ledger.get(plan_id, member)
     acc.deductible_met = rupees(acc.deductible_met + pay.deductible_applied)
     acc.oop_met = rupees(acc.oop_met + pay.cost_share)
+    if kind == "outpatient_pt":
+        acc.pt_allowed_used = rupees(acc.pt_allowed_used + pay.allowed)
     ledger.floater_used[plan_id] = rupees(ledger.floater(plan_id) + pay.paid)
 
 
@@ -97,7 +106,7 @@ def adjudicate_claim(claim: Claim, order: CobOrder, policies: dict[str, PlanPoli
     primary = normal_benefit(claim, p_pol, ledger.get(order.primary, claim.patient), ledger.floater(order.primary))
     primary.paid = min(primary.normal_benefit, billed)
     primary.steps.append(f"Primary Plan {order.primary} pays {inr(primary.paid)}.")
-    _post(ledger, order.primary, claim.patient, primary)
+    _post(ledger, order.primary, claim.patient, primary, claim.kind)
 
     balance = billed - primary.paid
     secondary = None
@@ -111,7 +120,7 @@ def adjudicate_claim(claim: Claim, order: CobOrder, policies: dict[str, PlanPoli
             f"Secondary pays the lesser of its normal benefit {inr(secondary.normal_benefit)} and the balance "
             f"left after primary {inr(balance)} → {inr(secondary.paid)}."
         )
-        _post(ledger, order.secondary, claim.patient, secondary)
+        _post(ledger, order.secondary, claim.patient, secondary, claim.kind)
         balance -= secondary.paid
 
     return ClaimResult(claim_id=claim.claim_id, patient=claim.patient, kind=claim.kind, billed=billed, primary=primary,

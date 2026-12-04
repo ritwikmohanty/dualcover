@@ -31,8 +31,8 @@ as an employee/subscriber is **primary**. The plan that covers them as a depende
 
 ## 3. Per-plan "normal benefit" (as if it were the only plan)
 
-1. `allowed = min(billed, PT sub-limit)` (sub-limit applies to outpatient PT only)
-2. `deductible = min(deductible − met − credit, allowed)`
+1. `allowed = min(billed, PT sub-limit − PT already allowed this year)` (annual sub-limit, outpatient PT only)
+2. `deductible = min(deductible − max(met on this plan, credit from the other plan), allowed)`
 3. `coinsurance = (allowed − deductible) × (1 − plan share)`
 4. `cost share = min(deductible + coinsurance, OOP max − OOP met)`
 5. `benefit = min(allowed − cost share, sum insured − floater used)`
@@ -41,7 +41,8 @@ as an employee/subscriber is **primary**. The plan that covers them as a depende
 **Secondary** pays `min(normal benefit, balance after primary)`.
 
 **Deductible credit:** the secondary plan counts the deductible the member has already met under the primary
-plan this year toward its own deductible.
+plan this year toward its own deductible. Because a member's earlier payment is posted to both plans' accumulators,
+the larger of the two is used, never their sum, so no rupee is credited twice across claims.
 
 **Accumulators** (deductible met, OOP met, floater used) post after every payment. Claims are processed in
 service-date order, so earlier claims affect later ones.
