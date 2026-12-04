@@ -20,6 +20,10 @@ def test_app_runs_and_shows_results():
         state = at.session_state["duco_state"]
         assert state.status == "done"
         assert [m.value for m in at.metric][0] == "₹5,800"
+        packets = next(df.value for df in at.dataframe if "Status" in df.value.columns)
+        held = packets.set_index("Packet").loc["CL-B-PT"]
+        assert held["Status"].startswith("Held") and held["Reference"] == "—"
+        assert (packets.set_index("Packet").drop("CL-B-PT")["Status"] == "Submitted").all()
     finally:
         os.environ.pop("DUCO_AUDIO_ENGINES", None)
         os.environ["DUCO_MODE"] = "offline"
