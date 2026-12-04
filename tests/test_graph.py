@@ -60,3 +60,56 @@ def test_rerun_idempotent(state, tmp_path):
     again = run(INPUTS, tmp_path, mode="offline", graph=build_graph())
     assert [(r.claim_id, r.primary.paid, r.patient_pays) for r in again.results] == \
            [(r.claim_id, r.primary.paid, r.patient_pays) for r in state.results]
+
+
+def test_missing_surgery_date_escalates_not_crashes(tmp_path, monkeypatch):
+    import duco.agent.nodes.extraction as ex
+
+    real = ex.extract_document
+
+    def no_date(path, kind, llm=None, variant="standard"):
+        doc = real(path, kind, llm=llm, variant=variant)
+        if kind == "surgeon_estimate":
+            doc.service_dates = []
+        return doc
+
+    monkeypatch.setattr(ex, "extract_document", no_date)
+    s = run(INPUTS, tmp_path, mode="offline", graph=build_graph())
+    assert s.status == "needs_human_review"
+    assert any("planned procedure date" in r for r in s.review_reasons)
+
+
+def test_unreadable_input_exits_2(tmp_path):
+    import shutil
+
+    for f in INPUTS.iterdir():
+        shutil.copy(f, tmp_path / f.name)
+    (tmp_path / "priya_pt_invoice.png").write_bytes(b"not an image")
+    result = CliRunner().invoke(app, ["run", "--inputs", str(tmp_path), "--out", str(tmp_path / "o"), "--quiet",
+                                      "--mode", "offline"])
+    assert result.exit_code == 2
+    assert "priya_pt_invoice.png" in result.output and "Traceback" not in result.output
+
+
+def test_run_does_not_leak_mode_into_environment(tmp_path, monkeypatch):
+    import os
+
+    monkeypatch.delenv("DUCO_MODE", raising=False)
+    s = run(INPUTS, tmp_path, mode="offline", graph=build_graph())
+    assert s.mode == "offline" and "DUCO_MODE" not in os.environ
+
+
+def test_reconciler_cross_checks_ledger():
+    import tests.fixtures as fx
+    from duco.agent.nodes.reconcile import audit_results
+    from duco.agent.state import DucoState
+    from duco.cob import adjudicate_all
+
+    claims, led0 = [fx.pt_claim(), fx.surgery_claim()], fx.ledger()
+    led1 = led0.copy_deep()
+    results = adjudicate_all(claims, fx.enrollments(), fx.policies(), led1)
+    st = DucoState(inputs_dir=".", out_dir=".", claims=claims, results=results, policies=fx.policies(),
+                   enrollments=fx.enrollments(), ledger_start=led0, ledger_end=led1)
+    assert audit_results(st) == []
+    led1.floater_used["B"] += 1  # ledger no longer agrees with the payments reported
+    assert any("floater" in i for i in audit_results(st))

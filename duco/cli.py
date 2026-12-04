@@ -11,6 +11,7 @@ from rich.table import Table
 
 from duco.agent import MissingInputError, run
 from duco.agent.trace import TraceEvent
+from duco.llm.gemini import LLMUnavailable
 from duco.models import inr
 
 app = typer.Typer(add_completion=False, help="DuCO-Agent — dual coverage coordination of benefits.")
@@ -26,6 +27,22 @@ def _print_event(ev: TraceEvent) -> None:
     if ev.kind == "end":
         return
     console.print(f"[{STYLE[ev.kind]}]{ICON[ev.kind]} {escape(f'[{ev.node}]')} {escape(ev.message)}[/]")
+
+
+def _is_input_or_setup_error(exc: BaseException) -> bool:
+    import pytesseract
+    from pdfminer.pdfparser import PDFSyntaxError
+
+    try:
+        from pdfplumber.utils.exceptions import PdfminerException
+    except ImportError:  # older pdfplumber
+        PdfminerException = PDFSyntaxError  # noqa: N806
+    return isinstance(exc, OSError | ValueError | pytesseract.TesseractNotFoundError | PdfminerException
+                      | PDFSyntaxError)
+
+
+def _one_line(exc: BaseException) -> str:
+    return " ".join(f"{type(exc).__name__}: {exc}".split())[:300]
 
 
 @app.callback()
@@ -44,7 +61,15 @@ def run_cmd(
     try:
         state = run(inputs, out, mode=mode, on_event=None if quiet else _print_event)
     except MissingInputError as exc:
-        console.print(f"[red]✗ {exc}[/]")
+        console.print(f"[red]✗ {escape(str(exc))}[/]")
+        raise typer.Exit(code=2) from exc
+    except LLMUnavailable as exc:
+        console.print(f"[red]✗ Gemini unavailable: {escape(str(exc))} (use --mode offline or set GEMINI_API_KEY)[/]")
+        raise typer.Exit(code=2) from exc
+    except Exception as exc:  # unreadable/corrupt input, missing OCR engine, bad configuration
+        if not _is_input_or_setup_error(exc):
+            raise
+        console.print(f"[red]✗ Could not process the inputs: {escape(_one_line(exc))}[/]")
         raise typer.Exit(code=2) from exc
 
     console.rule(f"[bold]Result: {state.status}")
