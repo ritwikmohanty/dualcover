@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DuCO-Agent report — Sen family</title>
+<script src="https://cdn.plot.ly/plotly-{{ plotlyjs_version }}.min.js" charset="utf-8"></script>
+<style>
+  :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --navy:#1e3a5f; --a:#2563eb; --b:#0d9488; --fam:#e11d48;
+          --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --bg:#f8fafc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--navy); color:#fff; padding:28px 40px 24px; }
+  header h1 { margin:0 0 4px; font-size:26px; letter-spacing:-.01em; }
+  header p { margin:0; opacity:.8; }
+  main { max-width:1180px; margin:0 auto; padding:28px 40px 60px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:14px; padding:22px 26px; margin-bottom:22px; }
+  h2 { margin:0 0 14px; font-size:18px; color:var(--navy); }
+  h3 { margin:18px 0 8px; font-size:15px; }
+  .cards { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin-bottom:22px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+  .card .k { color:var(--muted); font-size:12.5px; text-transform:uppercase; letter-spacing:.04em; }
+  .card .v { font-size:28px; font-weight:700; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .card .s { color:var(--muted); font-size:13px; }
+  .v.fam { color:var(--fam); } .v.ok { color:var(--ok); }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; font-weight:600; }
+  td.n, th.n { text-align:right; }
+  .pill { display:inline-block; padding:1px 9px; border-radius:999px; font-size:12px; font-weight:600; }
+  .pill.A { background:#dbeafe; color:var(--a); } .pill.B { background:#ccfbf1; color:var(--b); }
+  .pill.high { background:#fee2e2; color:var(--bad); } .pill.medium { background:#fef3c7; color:var(--warn); }
+  .pill.low { background:#e0f2fe; color:#0369a1; } .pill.okp { background:#dcfce7; color:var(--ok); }
+  ol.steps { margin:6px 0 10px 18px; padding:0; color:#334155; font-size:14px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  .muted { color:var(--muted); }
+  .why { background:#f1f5f9; border-left:4px solid var(--navy); padding:10px 14px; border-radius:6px; font-size:14px; }
+  .trace td { font-size:13px; padding:5px 8px; }
+  .k-start td:first-child { border-left:3px solid #0891b2; } .k-decision td:first-child { border-left:3px solid var(--ok); }
+  .k-retry td:first-child, .k-fallback td:first-child { border-left:3px solid var(--warn); }
+  .k-loop td:first-child { border-left:3px solid #7c3aed; } .k-warning td:first-child { border-left:3px solid var(--bad); }
+  .k-tool td:first-child { border-left:3px solid #94a3b8; }
+  .docs { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  .docs figure { margin:0; } .docs img { width:100%; border:1px solid var(--line); border-radius:8px; }
+  .docs figcaption { font-size:13px; color:var(--muted); margin-top:6px; }
+  .letters a { font-weight:600; color:var(--navy); }
+  audio { width:100%; }
+  .risk { display:flex; align-items:center; gap:10px; font-size:22px; font-weight:700; }
+  .risk .from { color:var(--bad); } .risk .to { color:var(--ok); }
+  footer { color:var(--muted); font-size:12.5px; text-align:center; margin-top:10px; }
+  @media (max-width:900px){ .cards{grid-template-columns:1fr 1fr} .grid2,.docs{grid-template-columns:1fr} main{padding:18px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>DuCO-Agent · Coordination of Benefits report</h1>
+  <p>Priya &amp; Aarav Sen · Plan A (Insurer1) + Plan B (Insurer2) · generated {{ generated }} · mode: {{ mode }}</p>
+</header>
+<main>
+  <div class="cards">
+    <div class="card"><div class="k">Family pays</div><div class="v fam">{{ inr(family_oop) }}</div><div class="s">out of pocket, both bills</div></div>
+    <div class="card"><div class="k">Insurers pay</div><div class="v">{{ inr(insurers_pay) }}</div><div class="s">of {{ inr(billed) }} billed</div></div>
+    <div class="card"><div class="k">Saved by coordinating</div><div class="v ok">{{ inr(savings) }}</div><div class="s">vs {{ inr(baseline) }} with one plan per bill</div></div>
+    <div class="card"><div class="k">Claim-denial risk</div><div class="v">{{ risk_from }} → <span style="color:var(--ok)">{{ risk_to }}</span></div><div class="s">after {{ rounds }} pre-flight round(s)</div></div>
+  </div>
+
+  <section>
+    <h2>Where the money goes</h2>
+    <div id="sankey">{{ sankey_div | safe }}</div>
+  </section>
+
+  <section>
+    <h2>Which plan pays first — and how much</h2>
+    <table>
+      <tr><th>Bill</th><th class="n">Billed</th><th>Primary</th><th>Secondary</th><th class="n">You pay</th></tr>
+      {% for r in results %}
+      <tr><td>{{ labels[r.kind] }}</td><td class="n">{{ inr(r.billed) }}</td>
+        <td><span class="pill {{ r.primary.plan_id }}">Plan {{ r.primary.plan_id }}</span> {{ inr(r.primary.paid) }}</td>
+        <td>{% if r.secondary %}<span class="pill {{ r.secondary.plan_id }}">Plan {{ r.secondary.plan_id }}</span> {{ inr(r.secondary.paid) }}{% else %}—{% endif %}</td>
+        <td class="n"><b>{{ inr(r.patient_pays) }}</b></td></tr>
+      {% endfor %}
+    </table>
+    <p class="why" style="margin-top:14px">{{ citation }}</p>
+    <div class="grid2">
+      {% for r in results %}
+      <div>
+        <h3>{{ labels[r.kind] }}</h3>
+        {% for pay in [r.primary, r.secondary] if pay %}
+        <div><span class="pill {{ pay.plan_id }}">Plan {{ pay.plan_id }} · {{ pay.role }}</span></div>
+        <ol class="steps">{% for s in pay.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+        {% endfor %}
+        <div class="muted">Check: {{ inr(r.primary.paid) }} + {{ inr(r.secondary.paid if r.secondary else 0) }} + {{ inr(r.patient_pays) }} = {{ inr(r.billed) }} ✓</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2>Audio briefing</h2>
+      {% for lang, label in [("en", "English"), ("hi", "हिन्दी (Hindi)")] %}
+      <h3>{{ label }}</h3>
+      {% if audio.get(lang) %}<audio controls src="{{ audio[lang] }}"></audio>{% else %}<p class="muted">Audio engine unavailable — transcript below.</p>{% endif %}
+      <details><summary class="muted">Transcript</summary><p>{{ transcripts[lang] }}</p></details>
+      {% endfor %}
+    </section>
+    <section class="letters">
+      <h2>Letters ready to sign</h2>
+      <table>
+        <tr><th>Letter</th><th>To</th><th>Ref</th></tr>
+        {% for l in letters %}
+        <tr><td><a href="{{ l.pdf_name }}">{{ l.title }}</a><br><span class="muted">{{ l.role }} payer · justification: {{ l.justification_source }}</span></td>
+            <td>{{ l.insurer }}</td><td>{% if l.reference %}{{ l.reference }}{% elif l.hold %}<span class="pill medium">Held until Plan {{ l.hold_plan }} settles</span>{% else %}—{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+    </section>
+  </div>
+
+  <section>
+    <h2>Denial pre-flight (red-team of the claim packets)</h2>
+    <div class="risk"><span class="from">{{ risk_from }}/100</span> → <span class="to">{{ risk_to }}/100</span></div>
+    <p class="muted">Issues the auditor found in the first drafts and how each was fixed before submission:</p>
+    <table>
+      <tr><th>Severity</th><th>Packet</th><th>Issue</th><th>Fix applied</th></tr>
+      {% for f in first_findings %}
+      <tr><td><span class="pill {{ f.severity }}">{{ f.severity }}</span></td><td>{{ f.packet_id }}</td><td>{{ f.message }}</td><td>{{ f.fix }} <span class="pill okp">fixed</span></td></tr>
+      {% endfor %}
+    </table>
+  </section>
+
+  <section>
+    <h2>What the agent read</h2>
+    <div class="docs">
+      {% for d in docs %}
+      <figure>{% if d.thumb %}<img src="{{ d.thumb }}" alt="{{ d.name }}">{% endif %}
+        <figcaption><b>{{ d.name }}</b> · via {{ d.source }} · confidence {{ "%.2f"|format(d.confidence) }}<br>{{ d.summary }}</figcaption></figure>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section>
+    <h2>Agent trace ({{ trace|length }} events)</h2>
+    <table class="trace">
+      <tr><th>Node</th><th>Event</th><th>Detail</th></tr>
+      {% for e in trace if e.kind != "end" %}
+      <tr class="k-{{ e.kind }}"><td>{{ e.node }}</td><td>{{ e.kind }}</td><td>{{ e.message }}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+  <footer>Decision support only — amounts follow the mock policy terms and are subject to each insurer's final adjudication. Contains confidential health information.</footer>
+</main>
+</body>
+</html>

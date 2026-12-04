@@ -54,6 +54,7 @@ class DucoState(BaseModel):
 
     packets: list[Any] = Field(default_factory=list)
     findings: list[Any] = Field(default_factory=list)
+    initial_findings: list[Any] = Field(default_factory=list)
     risk_history: list[int] = Field(default_factory=list)
     preflight_rounds: int = 0
     preauth_refs: dict[str, str] = Field(default_factory=dict)
