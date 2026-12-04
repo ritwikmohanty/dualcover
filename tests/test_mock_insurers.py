@@ -5,7 +5,8 @@ from duco.mock_insurers.app import create_app
 
 
 def make_client(events=None, fail_first=True):
-    return InsurerClient(create_app(fail_first_eligibility=fail_first), on_event=events.append if events is not None else None)
+    hook = events.append if events is not None else None
+    return InsurerClient(create_app(fail_first_eligibility=fail_first), on_event=hook)
 
 
 def test_policy_values_match_spec():
