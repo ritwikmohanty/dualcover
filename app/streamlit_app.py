@@ -232,7 +232,8 @@ if go:
                     box.markdown(f"<span style='font-size:0.85rem'>{KIND_ICON[ev.kind]} <b>{ev.node}</b> — "
                                  f"{ev.message}</span>", unsafe_allow_html=True)
             try:
-                state = run(folder, OUT_ROOT, mode=engine, on_event=on_event)
+                # One output folder per run, so visitors of a shared deployment never overwrite each other's files.
+                state = run(folder, OUT_ROOT / folder.name, mode=engine, on_event=on_event)
             except (MissingInputError, LLMUnavailable, OSError, ValueError) as exc:
                 box.update(label=f"Could not run: {exc}", state="error")
                 st.stop()
