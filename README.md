@@ -28,7 +28,7 @@ Requirements: macOS or Linux, **Python 3.12**, Tesseract, poppler (`brew install
 
 ```bash
 make setup     # .venv + dependencies + git hooks
-make test      # 49 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
+make test      # 56 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
 make demo      # full agent run → outputs/
 make ui        # Streamlit dashboard at http://localhost:8501
 ```
@@ -54,7 +54,7 @@ math is identical in both modes. Force a mode with `--mode offline|online` or `D
 | `letter_PA-B-SURGERY.pdf` | Pre-auth to **Insurer2 (primary)** for CPT 29888 + 29881 |
 | `letter_PA-A-SURGERY.pdf` | Pre-auth to **Insurer1 (secondary)**, quoting the primary reference and deductible credit |
 | `letter_RA-A-PT.pdf` | Retrospective authorization to Insurer1 for PT sessions 11–12 (found by the pre-flight) |
-| `letter_CL-B-PT.pdf` | Secondary PT claim to Insurer2 with Insurer1's settlement |
+| `letter_CL-B-PT.pdf` | Secondary PT claim to Insurer2, **held** until Insurer1 settles (EOB enclosed on receipt) |
 | `cost_flow.html / .png` | Interactive and static Sankey of who pays what |
 | `briefing_en.mp3`, `briefing_hi.mp3` | ~60-second plain-language audio in English and Hindi (+ transcripts) |
 | `breakdown.json / .md` | Every adjudication step, with the rule cited |
@@ -75,7 +75,7 @@ graph TD
   validate --> coverage
   coverage -. "API down after retries" .-> human_review
   coverage --> cob --> reconcile
-  reconcile -. "replay disagrees" .-> cob
+  reconcile -. "figures do not reconcile" .-> human_review
   reconcile --> preflight
   preflight -. "blocking findings" .-> fix_packets --> preflight
   preflight --> outputs --> goal_check
@@ -97,7 +97,7 @@ graph TD
   - deductible credit across the two plans
   - coinsurance, out-of-pocket caps and the PT sub-limit
   - **shared family sum insured**: Priya's PT claim on Plan B reduces what Plan B has left for Aarav's surgery.
-- **Reconciler (critic):** checks that every claim's payments add up exactly to the bill, nothing is negative and every cap holds. It then **recomputes everything independently** and requires an exact match.
+- **Reconciler (critic):** checks that every claim's payments add up exactly to the bill, nothing is negative, every cap holds, each billed amount matches its source document and the accumulator ledger moved by exactly what was paid. Any mismatch stops the run for human review.
 - **Denial pre-flight (red team):** an auditor reviews the draft packets the way an insurer would. It finds 8 issues (risk 100/100), including:
   - Plan A's 10-session limit, which Priya's 12 sessions exceed
   - missing medical-necessity justification
@@ -105,6 +105,7 @@ graph TD
   - a missing primary settlement letter (EOB)
 
   A fixer resolves them using only facts from the documents, and the auditor re-checks: risk 0/100. Primary packets are submitted first so the secondary letters can quote their references.
+  Priya's secondary claim to Insurer2 needs Insurer1's settlement letter, which does not exist yet, so the agent **holds** that packet rather than inventing one: 3 packets are submitted, and all 4 letters are written.
 - **Outputs:** letters, Sankey, audio and report. Gemini may polish the letter prose, but its version is used only if every code and amount survives unchanged.
 
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -141,7 +142,7 @@ duco/
 app/            Streamlit dashboard
 scripts/        mock input generator, git hooks
 inputs/         the four mock inputs
-tests/          49 tests (pytest + hypothesis + Streamlit AppTest)
+tests/          56 tests (pytest + hypothesis + Streamlit AppTest)
 ```
 
 > All people, providers, policies and identifiers are fictitious. Decision support only; amounts follow the

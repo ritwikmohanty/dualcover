@@ -16,7 +16,6 @@ graph TD;
 	coverage -.-> cob;
 	coverage -.-> human_review;
 	cob --> reconcile;
-	reconcile -.-> cob;
 	reconcile -.-> preflight;
 	reconcile -.-> human_review;
 	preflight -. fix .-> fix_packets;
@@ -36,7 +35,7 @@ graph TD;
 | `validate` | `agent/nodes/validation.py` | — | Re-extract (which documents, which strategy), proceed, or escalate |
 | `coverage` | `agent/nodes/coverage.py` | Insurer API client (retry/backoff) | Enrollments, policy terms, year-to-date accumulators |
 | `cob` | `agent/nodes/cob.py` | Order-of-benefit rules, adjudicator (calculator) | Primary/secondary per claim and every rupee |
-| `reconcile` | `agent/nodes/reconcile.py` | Independent replay | Release results, recompute or escalate |
+| `reconcile` | `agent/nodes/reconcile.py` | Cross-check against documents and the accumulator ledger | Release results or escalate |
 | `preflight` | `agent/nodes/preflight.py` | Denial audit rules, risk score, insurer pre-auth API | Fix, submit, or hold |
 | `fix_packets` | `agent/nodes/preflight.py` | Fixer (facts from documents and adjudication only) | How each finding is resolved |
 | `outputs` | `agent/nodes/outputs.py` | ReportLab, Plotly, TTS engines, Jinja2 | — |
@@ -49,8 +48,21 @@ graph TD;
 |---|---|---|---|
 | validate → extract | Low confidence, totals mismatch, uncoded line, laterality conflict, unsupported CPT | 2 extraction passes | `human_review` |
 | Insurer API retry | 429 / 5xx / network error | 3 attempts, exponential backoff | `human_review` |
-| reconcile → cob | Conservation, caps, non-negativity or independent replay disagrees | 2 attempts | `human_review` |
 | preflight ↔ fix_packets | Any high/medium finding | 3 audit rounds | Outputs produced, packets **not** submitted, goal unmet |
+
+The reconciler is deliberately **not** a loop: adjudication is deterministic, so re-running it would return the same
+numbers. If any check fails, the run stops for human review instead of reporting figures that may be wrong. It checks:
+
+- every claim's payments sum exactly to the bill, and none is negative
+- the secondary plan never pays more than its normal benefit
+- each billed amount equals the source document total, and every claim is adjudicated exactly once
+- each plan's floater moved by exactly what that plan paid, and never past its sum insured
+- each member's deductible ledger moved by exactly the deductible applied, and never past the plan deductible
+
+**Held packets.** The secondary physiotherapy claim to Insurer2 needs Insurer1's settlement letter (EOB). That letter
+does not exist until Insurer1 pays, so the fixer never invents one: it marks the packet *held until Plan A settles*,
+quotes the expected primary benefit (₹15,200) and lists the EOB as an enclosure to follow. The letter is still
+written; the packet is not submitted.
 
 ## State
 
@@ -78,7 +90,7 @@ the caller falls back:
 | Request understanding | Gemini, unioned with rules | rules |
 | Unknown billing line → CPT | Gemini suggestion, flagged unverified | left uncoded, flagged |
 | Letter justification prose | Gemini polish, accepted only if all codes and amounts survive | template |
-| Audio | Gemini TTS | gTTS → macOS `say` → pyttsx3 → transcript |
+| Audio | Gemini TTS → gTTS → macOS `say` → pyttsx3 | macOS `say` → pyttsx3 → gTTS → transcript (local engines first, so offline runs keep data on the machine) |
 
 ## Testing
 
@@ -88,7 +100,7 @@ the caller falls back:
 | `test_cob_properties.py` | 300 random cases: conservation, non-negativity, secondary ≤ normal benefit, floater caps |
 | `test_extract.py`, `test_coding.py` | OCR/PDF parsing on the real inputs, unreadable-field handling, code inference, LLM fallback |
 | `test_mock_insurers.py` | Policy data, 503 retry, enrollments, accumulators |
-| `test_graph.py` | End-to-end run, retry and re-extraction loops in the trace, escalation, CLI errors, idempotence |
-| `test_preflight.py` | Findings on drafts, fixer clears them, graph loop, primary reference quoted by the secondary |
-| `test_outputs.py` | Letter contents per insurer, Sankey totals, audio scripts, report facts |
+| `test_graph.py` | End-to-end run, retry and re-extraction loops in the trace, escalation (incl. missing surgery date, tampered ledger), CLI exit codes, no environment leaks |
+| `test_preflight.py` | Findings on drafts, fixer clears them, graph loop, primary reference quoted by the secondary, held claim with no invented EOB |
+| `test_outputs.py` | Letter contents per insurer, held-claim wording, audit footer, Sankey totals, audio scripts and engine order, report facts |
 | `test_ui_smoke.py` | Streamlit dashboard runs the agent and shows ₹5,800 |
