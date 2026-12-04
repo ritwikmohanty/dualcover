@@ -110,7 +110,7 @@
         <tr><th>Letter</th><th>To</th><th>Ref</th></tr>
         {% for l in letters %}
         <tr><td><a href="{{ l.pdf_name }}">{{ l.title }}</a><br><span class="muted">{{ l.role }} payer · justification: {{ l.justification_source }}</span></td>
-            <td>{{ l.insurer }}</td><td>{{ l.reference or "—" }}</td></tr>
+            <td>{{ l.insurer }}</td><td>{% if l.reference %}{{ l.reference }}{% elif l.hold %}<span class="pill medium">Held until Plan {{ l.hold_plan }} settles</span>{% else %}—{% endif %}</td></tr>
         {% endfor %}
       </table>
     </section>

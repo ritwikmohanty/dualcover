@@ -22,7 +22,6 @@ from duco.llm.gemini import LLMUnavailable
 from duco.models import inr
 from duco.preflight.packet import PURPOSE_TITLE, PreauthPacket
 
-
 PATIENTS = {
     "aarav": {"name": "Mr. Aarav Sen", "age_sex": "34 / M", "short": "Mr. Sen"},
     "priya": {"name": "Mrs. Priya Sen", "age_sex": "32 / F", "short": "Mrs. Sen"},
@@ -77,9 +76,15 @@ def cob_paragraph(p: PreauthPacket, state, sym: str) -> str:
         return (f"<b>Coordination of benefits.</b> {who} is the employee-subscriber under this policy, which is "
                 f"therefore the <b>primary payer</b>; she is also covered as a dependent under {other}, which will "
                 f"be billed as secondary after this policy settles.")
-    return (f"<b>Coordination of benefits.</b> The primary insurer settled <b>{_money(r.primary.paid, sym)}</b> of "
-            f"the {_money(r.billed, sym)} bill (explanation of benefits {p.primary_eob_ref}). We request that "
-            f"{p.insurer_name}, as <b>secondary payer</b>, consider the remaining balance of "
+    if p.primary_eob_ref:
+        primary_line = (f"The primary insurer settled <b>{_money(r.primary.paid, sym)}</b> of the "
+                        f"{_money(r.billed, sym)} bill (explanation of benefits {p.primary_eob_ref}).")
+    else:
+        primary_line = (f"The claim has been filed with the primary insurer, with an <b>expected</b> primary benefit "
+                        f"of {_money(r.primary.paid, sym)} of the {_money(r.billed, sym)} bill; its explanation of "
+                        "benefits will be enclosed on receipt.")
+    return (f"<b>Coordination of benefits.</b> {primary_line} We request that {p.insurer_name}, as "
+            f"<b>secondary payer</b>, consider the remaining balance of "
             f"<b>{_money(r.billed - r.primary.paid, sym)}</b>. Under the policy terms the expected secondary benefit "
             f"is {_money(r.secondary.paid, sym)}, with the deductible already met under the primary plan credited.")
 
@@ -201,11 +206,18 @@ def render_letter_pdf(p: PreauthPacket, state, path: Path, llm=None, today: date
                   "information to the insurer(s) named for the purpose of this request.", st["small"]),
     ]))
     story += [Spacer(1, 10), HRFlowable(width="100%", color=colors.HexColor("#cccccc"), thickness=0.6),
-              Paragraph("Prepared with DuCO-Agent from the patient's documents; codes and amounts were validated and "
-                        "the packet passed a pre-submission denial audit. To be reviewed and signed by the sender "
-                        "before submission. Contains confidential health information.", st["small"])]
+              Paragraph(_footer(state), st["small"])]
     doc.build(story)
     return just_source, just_text
+
+
+def _footer(state) -> str:
+    blocking = [f for f in state.findings if getattr(f, "severity", "") in {"high", "medium"}]
+    audit = ("the packet passed a pre-submission denial audit" if not blocking
+             else f"WARNING: {len(blocking)} unresolved denial-audit finding(s); do not submit before review")
+    return ("Prepared with DuCO-Agent from the patient's documents; codes and amounts were validated and "
+            f"{audit}. To be reviewed and signed by the sender before submission. Contains confidential health "
+            "information.")
 
 
 def render_letter_md(p: PreauthPacket, state, path: Path, just_text: str) -> None:
@@ -240,5 +252,6 @@ def render_letters(state, out: Path, llm=None) -> list[dict]:
         render_letter_md(p, state, md, text)
         rendered.append({"packet_id": p.packet_id, "insurer": p.insurer_name, "title": PURPOSE_TITLE[p.purpose],
                          "role": p.role, "pdf": pdf, "md": md, "justification_source": source,
-                         "reference": p.submitted_ref})
+                         "reference": p.submitted_ref, "hold": p.hold_reason,
+                         "hold_plan": "A" if p.plan_id == "B" else "B"})
     return rendered
