@@ -81,7 +81,8 @@ passed as LangGraph runtime context.
 ## Online / offline
 
 `DUCO_MODE=auto` uses Gemini when `GEMINI_API_KEY` is set. Every Gemini call raises `LLMUnavailable` on any failure, and
-the caller falls back:
+the caller falls back. Calls use the `v1beta` API (the SDK's default `v1` rejects speech settings), time out after
+`GEMINI_TIMEOUT_S`, retry an overload (5xx/429) twice, and then skip that model for the rest of the run:
 
 | Capability | Online | Offline fallback |
 |---|---|---|

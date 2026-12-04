@@ -28,7 +28,7 @@ Requirements: macOS or Linux, **Python 3.12**, Tesseract, poppler (`brew install
 
 ```bash
 make setup     # .venv + dependencies + git hooks
-make test      # 56 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
+make test      # 62 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
 make demo      # full agent run → outputs/
 make ui        # Streamlit dashboard at http://localhost:8501
 ```
@@ -40,7 +40,8 @@ make ui        # Streamlit dashboard at http://localhost:8501
 - natural TTS
 
 With no key, every step falls back to local OCR, rules and templates. The demo never breaks, and the money
-math is identical in both modes. Force a mode with `--mode offline|online` or `DUCO_MODE`.
+math is identical in both modes. Each Gemini call times out after `GEMINI_TIMEOUT_S` (default 45 s); an overloaded model is retried twice
+and then skipped for the rest of the run, so a busy model costs one fallback, not a stalled run. Force a mode with `--mode offline|online` or `DUCO_MODE`.
 
 ```bash
 .venv/bin/duco run --inputs inputs --out outputs --mode auto
@@ -142,7 +143,7 @@ duco/
 app/            Streamlit dashboard
 scripts/        mock input generator, git hooks
 inputs/         the four mock inputs
-tests/          56 tests (pytest + hypothesis + Streamlit AppTest)
+tests/          62 tests (pytest + hypothesis + Streamlit AppTest)
 ```
 
 > All people, providers, policies and identifiers are fictitious. Decision support only; amounts follow the

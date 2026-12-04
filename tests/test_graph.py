@@ -94,9 +94,9 @@ def test_unreadable_input_exits_2(tmp_path):
 def test_run_does_not_leak_mode_into_environment(tmp_path, monkeypatch):
     import os
 
-    monkeypatch.delenv("DUCO_MODE", raising=False)
+    monkeypatch.setenv("DUCO_MODE", "auto")
     s = run(INPUTS, tmp_path, mode="offline", graph=build_graph())
-    assert s.mode == "offline" and "DUCO_MODE" not in os.environ
+    assert s.mode == "offline" and os.environ["DUCO_MODE"] == "auto"
 
 
 def test_reconciler_cross_checks_ledger():
