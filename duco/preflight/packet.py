@@ -43,6 +43,7 @@ class PreauthPacket(BaseModel):
     primary_eob_ref: str | None = None
     expected_benefit: Decimal | None = None
     submitted_ref: str | None = None
+    hold_reason: str | None = None  # set when the packet must wait for an external event before submission
     revisions: list[str] = Field(default_factory=list)
 
 

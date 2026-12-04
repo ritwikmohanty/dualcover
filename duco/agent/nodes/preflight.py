@@ -46,6 +46,9 @@ def preflight_node(state: DucoState, runtime: Runtime[RunContext]) -> dict:
     previous_hook, client.on_event = client.on_event, t.insurer_hook
     try:
         for p in sorted(packets, key=lambda p: p.role != "primary"):
+            if p.hold_reason:
+                t.log("decision", f"Held {p.packet_id} for {p.insurer_name}: {p.hold_reason}")
+                continue
             if p.role == "secondary" and p.purpose == "preauth_surgery" and not p.primary_eob_ref:
                 primary = next((q for q in packets if q.claim_id == p.claim_id and q.role == "primary"), None)
                 if primary and primary.submitted_ref:

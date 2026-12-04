@@ -88,7 +88,7 @@ def audit(packets: list[PreauthPacket], claims, results: list[ClaimResult], poli
             findings.append(Finding(packet_id=p.packet_id, code="MISSING_COB_DISCLOSURE", severity="medium",
                                     message=f"Other coverage (Plan {other[0].plan_id}) not disclosed.",
                                     fix="Declare the other policy and the order of benefits."))
-        if p.purpose == "secondary_claim_pt" and not p.primary_eob_ref:
+        if p.purpose == "secondary_claim_pt" and not p.primary_eob_ref and not p.hold_reason:
             findings.append(Finding(packet_id=p.packet_id, code="MISSING_PRIMARY_EOB", severity="high",
                                     message="Secondary claim filed without the primary insurer's settlement (EOB).",
                                     fix="Attach the primary plan's explanation of benefits."))

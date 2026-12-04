@@ -86,11 +86,14 @@ def fix(packets: list[PreauthPacket], findings: list[Finding], *, claims, result
             p.cob_disclosure = True
             p.other_coverage = f"Plan {other.plan_id} ({other.insurer}), member {other.member_id}"
         elif f.code == "MISSING_PRIMARY_EOB":
+            # The primary has not settled yet, so there is no EOB to quote. Never invent one: hold the secondary
+            # claim until the primary's explanation of benefits arrives.
             r = by_result[p.claim_id]
-            p.primary_eob_ref = f"EOB-{r.primary.plan_id}-{p.claim_id}"
-            p.attachments = list(dict.fromkeys([*p.attachments, f"Plan {r.primary.plan_id} explanation of benefits: "
-                                                f"paid {inr(r.primary.paid)} of {inr(r.billed)}",
-                                                "Clinic tax invoice ACPR/2026/1187"]))
+            p.hold_reason = (f"Awaiting Plan {r.primary.plan_id} settlement (expected {inr(r.primary.paid)}); "
+                             f"enclose its explanation of benefits, then submit")
+            p.attachments = list(dict.fromkeys([*p.attachments,
+                                                f"Plan {r.primary.plan_id} explanation of benefits — to be enclosed "
+                                                "on receipt", "Clinic tax invoice ACPR/2026/1187"]))
         elif f.code == "DX_PROCEDURE_MISMATCH":
             p.icd10 = list(dict.fromkeys([*p.icd10, *by_claim[p.claim_id].icd10]))
         elif f.code == "AMOUNT_MISMATCH":
