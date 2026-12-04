@@ -30,7 +30,7 @@ def _outputs_passthrough(state: DucoState, runtime: Runtime[RunContext]) -> dict
     return {"trace": Tracer("outputs", runtime.context.on_event).done("not yet enabled")}
 
 
-def build_graph(preflight=_preflight_passthrough, outputs=_outputs_passthrough):
+def build_graph(preflight=_preflight_passthrough, outputs=_outputs_passthrough, fix=None, route_preflight=None):
     g = StateGraph(DucoState, context_schema=RunContext)
     g.add_node("planner", plan_goals)
     g.add_node("extract", extract_documents)
@@ -52,7 +52,12 @@ def build_graph(preflight=_preflight_passthrough, outputs=_outputs_passthrough):
     g.add_edge("cob", "reconcile")
     g.add_conditional_edges("reconcile", route_after_reconcile,
                             {"preflight": "preflight", "human_review": "human_review"})
-    g.add_edge("preflight", "outputs")
+    if fix is not None and route_preflight is not None:
+        g.add_node("fix_packets", fix)
+        g.add_conditional_edges("preflight", route_preflight, {"fix": "fix_packets", "outputs": "outputs"})
+        g.add_edge("fix_packets", "preflight")
+    else:
+        g.add_edge("preflight", "outputs")
     g.add_edge("outputs", "goal_check")
     g.add_edge("goal_check", END)
     g.add_edge("human_review", END)
@@ -92,9 +97,9 @@ def default_graph():
     """The full graph with every optional stage that is installed."""
     kwargs = {}
     try:
-        from duco.agent.nodes.preflight import preflight_node
+        from duco.agent.nodes.preflight import fix_node, preflight_node, route_after_preflight
 
-        kwargs["preflight"] = preflight_node
+        kwargs.update(preflight=preflight_node, fix=fix_node, route_preflight=route_after_preflight)
     except ImportError:
         pass
     try:
