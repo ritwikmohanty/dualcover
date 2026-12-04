@@ -114,9 +114,11 @@ with tabs[2]:
     b.markdown("**What an insurer would have rejected in the first drafts — and the fix applied**")
     b.dataframe(pd.DataFrame([{"Severity": f.severity, "Packet": f.packet_id, "Issue": f.message, "Fix": f.fix}
                               for f in state.initial_findings]), hide_index=True, use_container_width=True)
-    st.markdown("**Submitted packets**")
+    st.markdown("**Claim packets**")
     st.dataframe(pd.DataFrame([{"Packet": p.packet_id, "Insurer": p.insurer_name, "Role": p.role,
-                                "Purpose": p.purpose, "Reference": p.submitted_ref,
+                                "Purpose": p.purpose,
+                                "Status": "Submitted" if p.submitted_ref else f"Held — {p.hold_reason or 'not submitted'}",
+                                "Reference": p.submitted_ref or "—",
                                 "Revisions": " · ".join(p.revisions)} for p in state.packets]),
                  hide_index=True, use_container_width=True)
 
