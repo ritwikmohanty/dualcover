@@ -1,10 +1,16 @@
 import importlib.util
+import os
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 INPUTS = ROOT / "inputs"
+
+# Keep the suite hermetic: a developer's .env must never switch tests online or spend their Gemini quota.
+# load_dotenv() does not override variables that are already set, so pinning them here wins over .env.
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["DUCO_MODE"] = "offline"
 
 
 def load_script(name: str):
