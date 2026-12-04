@@ -114,6 +114,7 @@ class Enrollment(BaseModel):
 class MemberAccumulator(BaseModel):
     deductible_met: Decimal = Decimal(0)
     oop_met: Decimal = Decimal(0)
+    pt_allowed_used: Decimal = Decimal(0)  # outpatient physiotherapy sub-limit consumed this policy year
 
 
 class Ledger(BaseModel):

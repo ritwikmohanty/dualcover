@@ -15,7 +15,7 @@
 - Python `>=3.12,<3.13`; venv at `.venv`; deps in `pyproject.toml`.
 - All money is `decimal.Decimal`, quantized to `Decimal("1")` with `ROUND_HALF_UP` after every adjudication step. LLM output never feeds arithmetic except as extracted line amounts that pass validation.
 - `DUCO_MODE=auto|online|offline` (default `auto`); `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-2.5-flash`) read from env / `.env`; `.env` git-ignored, `.env.example` committed.
-- Golden numbers (spec §9) are test-locked: PT A 15,200 / B 9,000 / Priya 5,800; surgery B 3,00,000 / A 1,50,000 / Aarav 0; family OOP 5,800; no-coordination 1,64,800.
+- Golden numbers (spec §9) are test-locked: PT A 15,200 / B 9,000 / Priya 5,800; surgery B 2,91,000 / A 1,59,000 / Aarav 0 (Plan B floater shared with Priya's PT); family OOP 5,800; no-coordination 1,64,800.
 - Commits: Conventional Commits, no `Co-Authored-By` trailers, never push. One branch per task below, each branched from the previous one.
 - `make demo` must succeed offline with no key.
 
@@ -70,7 +70,7 @@
 - `adjudicate_claim(claim, order, policies: dict[str,PlanPolicy], ledger: Ledger) -> ClaimResult(claim_id, patient, billed, primary: PlanPayment, secondary: PlanPayment|None, patient_pays, citation)`; deductible credit for secondary = `ledger[(primary_plan, member)].deductible_met` after primary posts; posts deductible/oop/floater to ledger for both plans.
 - `adjudicate_all(claims, enrollments, policies, ledger) -> list[ClaimResult]` (sorted by service_date); `no_coordination_baseline(claims, enrollments, policies, ledger) -> Decimal`.
 
-- [ ] Golden tests with spec §9 claims/ledger: `test_pt_golden` (15200, 9000, 5800, A primary), `test_surgery_golden` (300000, 150000, 0, B primary), `test_family_total` (5800), `test_baseline_164800`, `test_primacy_citations`.
+- [ ] Golden tests with spec §9 claims/ledger: `test_pt_golden` (15200, 9000, 5800, A primary), `test_surgery_golden` (291000, 159000, 0, B primary), `test_family_total` (5800), `test_baseline_164800`, `test_primacy_citations`.
 - [ ] Property tests (hypothesis, billed 0–20,00,000, random accumulators): conservation `primary+secondary+patient == billed`; all ≥ 0; `secondary.paid <= secondary.normal_benefit`; `paid <= sum_insured - floater_used`.
 - [ ] Implement; all pass. Write `docs/COB_RULES.md` with the formulas and the worked example.
 - [ ] Commits: `feat(cob): add primacy determination`, `feat(cob): add adjudicator with deductible credit and caps`, `test(cob): lock golden numbers and invariants`, `docs(cob): document COB rules`.
