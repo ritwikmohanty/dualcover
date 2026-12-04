@@ -37,6 +37,8 @@ def check_documents(docs: dict) -> dict[str, list[str]]:
     inv, mri, est = docs.get("pt_invoice"), docs.get("mri_report"), docs.get("surgeon_estimate")
     if inv and len(inv.service_dates) < 2:
         flag("pt_invoice", "service dates missing")
+    if est and not est.service_dates:
+        flag("surgeon_estimate", "planned procedure date missing or unreadable")
     if mri and not {"S83.511A", "S83.241A"} & set(mri.diagnoses) and not {"S83.512A", "S83.242A"} & set(mri.diagnoses):
         flag("mri_report", "MRI does not document the ligament / meniscus injury")
     if mri and est:
