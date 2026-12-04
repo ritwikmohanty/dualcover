@@ -22,4 +22,4 @@ def test_app_runs_and_shows_results():
         assert [m.value for m in at.metric][0] == "₹5,800"
     finally:
         os.environ.pop("DUCO_AUDIO_ENGINES", None)
-        os.environ.pop("DUCO_MODE", None)
+        os.environ["DUCO_MODE"] = "offline"
