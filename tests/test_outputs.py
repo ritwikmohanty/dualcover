@@ -34,7 +34,8 @@ def test_letters_contain_codes_and_cob(state):
         "PA-B-SURGERY": ["29888", "29881", "S83.511A", "S83.241A", "Insurer2", "primary payer", "Rs. 2,91,000"],
         "PA-A-SURGERY": ["29888", "29881", "Insurer1", "secondary payer", "Rs. 1,59,000", "PA-INSURER2-0001"],
         "RA-A-PT": ["97161", "97110", "M54.50", "Insurer1", "Sessions 11–12", "primary payer"],
-        "CL-B-PT": ["97161", "97110", "Insurer2", "secondary payer", "Rs. 15,200", "Rs. 14,800"],
+        "CL-B-PT": ["97161", "97110", "Insurer2", "secondary payer", "expected", "Rs. 15,200", "Rs. 14,800",
+                    "to be enclosed on receipt"],
     }
     for path in letters:
         text = " ".join(_pdf_text(path).split())
@@ -43,6 +44,9 @@ def test_letters_contain_codes_and_cob(state):
         for token in expected[pid]:
             assert token in text, (pid, token)
         assert "₹" not in text  # PDFs use "Rs." so the symbol never renders as a missing glyph
+        assert "passed a pre-submission denial audit" in text
+        if pid == "CL-B-PT":
+            assert "settled" not in text and "EOB-" not in text  # no claim that the primary has already paid
 
 
 def test_sankey_values_sum_to_billed(state):
@@ -61,6 +65,7 @@ def test_audio_transcripts_written_and_short(state):
 
 def test_report_contains_key_facts(state):
     html = open(state.outputs["report"], encoding="utf-8").read()
+    assert "Held until Plan A settles" in html
     tokens = ("₹5,800", "₹1,64,800", "₹1,59,000", "₹2,91,000", "letter_PA-B-SURGERY.pdf", "Audio briefing",
               "requires authorization for physiotherapy beyond 10 sessions", "100/100", "0/100")
     for token in tokens:
@@ -72,3 +77,10 @@ def test_lakh_words():
     assert lakh_words(D(291000)) == "2 lakh 91 thousand rupees"
     assert lakh_words(D(5800)) == "5 thousand 800 rupees"
     assert lakh_words(D(0)) == "zero rupees"
+
+
+def test_offline_audio_prefers_local_engines():
+    from duco.agent.nodes.outputs import _engines
+
+    assert _engines("offline")[:2] == ("say", "pyttsx3")
+    assert _engines("online")[0] == "gemini"
