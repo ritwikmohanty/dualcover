@@ -1,0 +1,12 @@
+#!/bin/sh
+# Blocks direct pushes to main. All changes reach main through pull requests.
+# The one exception is the very first push that creates main on the remote
+# (remote sha is all zeros), which is needed to bootstrap the repository.
+ZERO=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ] && [ "$remote_sha" != "$ZERO" ]; then
+    echo "Direct pushes to main are blocked — push a feature branch and open a PR." >&2
+    exit 1
+  fi
+done
+exit 0

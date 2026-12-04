@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "duco-agent"
+version = "0.1.0"
+description = "DuCO-Agent: agentic, multi-modal Coordination-of-Benefits assistant"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "pydantic>=2.7",
+  "langgraph>=0.2",
+  "fastapi>=0.110",
+  "httpx>=0.27",
+  "google-genai>=1.0",
+  "python-dotenv>=1.0",
+  "opencv-python-headless>=4.9",
+  "numpy>=1.26",
+  "pytesseract>=0.3.10",
+  "pdfplumber>=0.11",
+  "Pillow>=10.3",
+  "reportlab>=4.1",
+  "Jinja2>=3.1",
+  "plotly>=5.20",
+  "kaleido==0.2.1",
+  "gTTS>=2.5",
+  "pyttsx3>=2.90",
+  "rapidfuzz>=3.6",
+  "typer>=0.12",
+  "rich>=13.7",
+  "streamlit>=1.35",
+  "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "hypothesis>=6.100", "ruff>=0.4"]
+
+[project.scripts]
+duco = "duco.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["duco*"]
+
+[tool.setuptools.package-data]
+duco = ["outputs/templates/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
