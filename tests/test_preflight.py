@@ -45,6 +45,9 @@ def test_fixer_clears_blocking_findings(ctx, documents):
     sx = next(p for p in fixed if p.packet_id == "PA-B-SURGERY")
     assert "complete tear of the anterior cruciate ligament" in sx.clinical_summary.lower()
     assert sx.cob_disclosure and "Plan A" in sx.other_coverage
+    sec_pt = next(p for p in fixed if p.packet_id == "CL-B-PT")
+    assert sec_pt.primary_eob_ref is None  # never invent a settlement that has not happened
+    assert "Plan A" in sec_pt.hold_reason and "15,200" in sec_pt.hold_reason
 
 
 def test_dx_mismatch_detected(ctx):
@@ -58,6 +61,9 @@ def test_graph_preflight_loop_in_trace(tmp_path):
     s = run(INPUTS, tmp_path, mode="offline", graph=default_graph())
     assert s.risk_history[0] == 100 and s.risk_history[-1] == 0
     assert any(e.node == "packet_fixer" for e in s.trace)
-    assert len(s.preauth_refs) == 4 and not s.findings
+    assert set(s.preauth_refs) == {"PA-B-SURGERY", "PA-A-SURGERY", "RA-A-PT"} and not s.findings
+    held = next(p for p in s.packets if p.packet_id == "CL-B-PT")
+    assert held.submitted_ref is None and held.hold_reason
+    assert any(e.node == "preflight" and "Held CL-B-PT" in e.message for e in s.trace)
     sec = next(p for p in s.packets if p.packet_id == "PA-A-SURGERY")
     assert sec.primary_eob_ref == s.preauth_refs["PA-B-SURGERY"]
