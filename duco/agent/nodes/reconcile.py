@@ -1,19 +1,22 @@
-"""Reconciliation critic: independently re-derives the totals and checks every invariant before anything ships."""
+"""Reconciliation critic: cross-checks the reported payments against the source documents and the accumulator
+ledger before anything ships. Adjudication is deterministic, so a failure here is escalated, never retried."""
 
 from __future__ import annotations
 
+from collections import defaultdict
 from decimal import Decimal
 
 from langgraph.runtime import Runtime
 
-from duco.agent.state import MAX_RECONCILE_ATTEMPTS, DucoState, RunContext
+from duco.agent.state import DucoState, RunContext
 from duco.agent.trace import Tracer
-from duco.cob import adjudicate_all
 
 
 def audit_results(state: DucoState) -> list[str]:
     issues: list[str] = []
     by_claim = {c.claim_id: c for c in state.claims}
+    paid_by_plan: dict[str, Decimal] = defaultdict(Decimal)
+    ded_by_key: dict[str, Decimal] = defaultdict(Decimal)
     for r in state.results:
         s_paid = r.secondary.paid if r.secondary else Decimal(0)
         if r.primary.paid + s_paid + r.patient_pays != r.billed:
@@ -24,36 +27,42 @@ def audit_results(state: DucoState) -> list[str]:
             issues.append(f"{r.claim_id}: secondary paid above its normal benefit")
         if r.billed != by_claim[r.claim_id].total:
             issues.append(f"{r.claim_id}: billed {r.billed} ≠ document total {by_claim[r.claim_id].total}")
-    for plan_id, pol in state.policies.items():
-        if state.ledger_end and state.ledger_end.floater(plan_id) > pol.sum_insured:
-            issues.append(f"Plan {plan_id}: floater sum insured exceeded")
-    # Independent second computation from the same starting ledger must agree exactly.
-    replay = adjudicate_all(state.claims, state.enrollments, state.policies, state.ledger_start.copy_deep())
-    if [(r.claim_id, r.primary.paid, r.secondary and r.secondary.paid, r.patient_pays) for r in replay] != \
-       [(r.claim_id, r.primary.paid, r.secondary and r.secondary.paid, r.patient_pays) for r in state.results]:
-        issues.append("independent replay disagrees with reported adjudication")
+        for pay in filter(None, [r.primary, r.secondary]):
+            paid_by_plan[pay.plan_id] += pay.paid
+            ded_by_key[f"{pay.plan_id}:{r.patient}"] += pay.deductible_applied
+    if {r.claim_id for r in state.results} != set(by_claim):
+        issues.append("not every claim was adjudicated exactly once")
+
+    start, end = state.ledger_start, state.ledger_end
+    if start is not None and end is not None:
+        for plan_id, pol in state.policies.items():
+            if end.floater(plan_id) - start.floater(plan_id) != paid_by_plan[plan_id]:
+                issues.append(f"Plan {plan_id}: floater movement does not match the payments reported")
+            if end.floater(plan_id) > pol.sum_insured:
+                issues.append(f"Plan {plan_id}: floater sum insured exceeded")
+        for key, applied in ded_by_key.items():
+            plan_id, member = key.split(":")
+            moved = end.get(plan_id, member).deductible_met - start.get(plan_id, member).deductible_met
+            if moved != applied:
+                issues.append(f"{key}: deductible ledger moved {moved} but {applied} was applied")
+            if end.get(plan_id, member).deductible_met > state.policies[plan_id].deductible:
+                issues.append(f"{key}: deductible met exceeds the plan deductible")
     return issues
 
 
 def reconcile(state: DucoState, runtime: Runtime[RunContext]) -> dict:
     t = Tracer("reconciler", runtime.context.on_event)
-    t.log("start", "Critic: conservation, caps, non-negativity, independent replay")
+    t.log("start", "Critic: conservation, caps, non-negativity, ledger vs payments, document totals")
     issues = audit_results(state)
-    attempts = state.reconcile_attempts + 1
     if not issues:
-        return {"reconciled": True, "reconcile_issues": [], "reconcile_attempts": attempts,
+        return {"reconciled": True, "reconcile_issues": [], "reconcile_attempts": state.reconcile_attempts + 1,
                 "trace": t.done("every rupee reconciles ✓")}
     for i in issues:
         t.log("warning", i)
-    if attempts < MAX_RECONCILE_ATTEMPTS:
-        t.log("loop", "Recomputing adjudication")
-        return {"reconciled": False, "reconcile_issues": issues, "reconcile_attempts": attempts,
-                "trace": t.done("recompute")}
-    return {"reconciled": False, "reconcile_issues": issues, "reconcile_attempts": attempts,
+    t.log("decision", "Figures do not reconcile — escalating rather than reporting numbers that may be wrong")
+    return {"reconciled": False, "reconcile_issues": issues, "reconcile_attempts": state.reconcile_attempts + 1,
             "status": "needs_human_review", "review_reasons": issues, "trace": t.done("escalate")}
 
 
 def route_after_reconcile(state: DucoState) -> str:
-    if state.reconciled:
-        return "preflight"
-    return "human_review" if state.status == "needs_human_review" else "cob"
+    return "preflight" if state.reconciled else "human_review"
