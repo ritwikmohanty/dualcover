@@ -1,6 +1,7 @@
 """Plain-language audio briefing in English and Hindi.
 
-Engines are tried in order until one works: Gemini TTS (online) → gTTS (network) → macOS ``say`` → pyttsx3.
+Engines are tried in order until one works. Online: Gemini TTS → gTTS → macOS ``say`` → pyttsx3. Offline: local
+engines first (``say`` → pyttsx3), gTTS only as a last resort.
 Transcripts are always written, so the briefing is available even if no speech engine is.
 """
 
@@ -42,7 +43,7 @@ def script_en(state) -> str:
         "if you only used one plan for each bill. "
         "What to do next: we have prepared four letters. Before the surgery date, send the surgery approval "
         "requests to Insurer 2 first, then to Insurer 1. Send Priya's physiotherapy approval request to Insurer 1, "
-        "and her second claim to Insurer 2 together with Insurer 1's settlement letter. "
+        "and once Insurer 1 has paid, send her second claim to Insurer 2 with Insurer 1's settlement letter. "
         "Keep every bill and receipt. Take care, and good luck with the surgery."
     )
 

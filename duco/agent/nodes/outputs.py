@@ -13,11 +13,13 @@ from duco.agent.trace import Tracer
 from duco.outputs import render_audio, render_breakdown, render_letters, render_report, render_sankey
 from duco.outputs.audio import DEFAULT_ENGINES
 
+OFFLINE_ENGINES = ("say", "pyttsx3", "gtts")  # local speech first: offline mode should not send data out
 
-def _engines() -> tuple[str, ...]:
+
+def _engines(mode: str = "offline") -> tuple[str, ...]:
     raw = os.getenv("DUCO_AUDIO_ENGINES")
     if raw is None:
-        return DEFAULT_ENGINES
+        return DEFAULT_ENGINES if mode == "online" else OFFLINE_ENGINES
     return tuple(e.strip() for e in raw.split(",") if e.strip() and e.strip() != "none")
 
 
@@ -45,7 +47,7 @@ def outputs_node(state: DucoState, runtime: Runtime[RunContext]) -> dict:
         t.log("warning", f"Sankey PNG export skipped: {sk.get('png_error')}")
     t.log("tool", "Cost-flow Sankey → cost_flow.html")
 
-    audio = render_audio(state, out, llm=llm, engines=_engines())
+    audio = render_audio(state, out, llm=llm, engines=_engines(state.mode))
     for lang, path in audio["audio"].items():
         outputs[f"audio_{lang}"] = str(path)
         t.log("tool", f"Audio briefing ({lang}) via {audio['engine'][lang]} → {Path(path).name}")
