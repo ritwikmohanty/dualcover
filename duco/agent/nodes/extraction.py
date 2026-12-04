@@ -28,7 +28,9 @@ def extract_documents(state: DucoState, runtime: Runtime[RunContext]) -> dict:
         doc = resolve_codes(doc, llm=runtime.context.llm)
         t.log("tool", f"{kind} via {doc.source}"
               + (f" ({variant} preprocessing)" if doc.source == "ocr" else "")
-              + f": {len(doc.line_items)} lines, total ₹{doc.total:,}, confidence {doc.confidence:.2f}",
+              + (f": {len(doc.findings)} findings → ICD-10 {', '.join(doc.diagnoses)}" if doc.kind == "mri_report"
+                 else f": {len(doc.line_items)} lines, total ₹{doc.total:,}")
+              + f", confidence {doc.confidence:.2f}",
               kind=kind, source=doc.source, variant=variant, confidence=doc.confidence,
               cpts=[li.cpt for li in doc.line_items], diagnoses=doc.diagnoses, notes=doc.notes)
         docs[kind] = doc
