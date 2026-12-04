@@ -51,7 +51,7 @@ def build_graph(preflight=_preflight_passthrough, outputs=_outputs_passthrough):
     g.add_conditional_edges("coverage", route_after_coverage, {"cob": "cob", "human_review": "human_review"})
     g.add_edge("cob", "reconcile")
     g.add_conditional_edges("reconcile", route_after_reconcile,
-                            {"preflight": "preflight", "cob": "cob", "human_review": "human_review"})
+                            {"preflight": "preflight", "human_review": "human_review"})
     g.add_edge("preflight", "outputs")
     g.add_edge("outputs", "goal_check")
     g.add_edge("goal_check", END)
@@ -79,11 +79,7 @@ def run(
     inputs_dir, out_dir = Path(inputs_dir), Path(out_dir)
     check_inputs(inputs_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    if mode:
-        import os
-
-        os.environ["DUCO_MODE"] = mode
-    resolved = resolve_mode()
+    resolved = resolve_mode(mode)
     ctx = RunContext(insurer=InsurerClient(create_app()), llm=GeminiClient.from_env(resolved), on_event=on_event,
                      extras={"out_dir": str(out_dir)})
     graph = graph or default_graph()

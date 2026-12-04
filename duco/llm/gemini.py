@@ -24,9 +24,9 @@ class LLMUnavailable(RuntimeError):
     """The LLM could not be used (no key, offline mode, network/quota error, invalid response)."""
 
 
-def resolve_mode() -> str:
+def resolve_mode(override: str | None = None) -> str:
     load_dotenv()
-    mode = os.getenv("DUCO_MODE", "auto").lower()
+    mode = (override or os.getenv("DUCO_MODE", "auto")).lower()
     if mode not in {"auto", "online", "offline"}:
         raise ValueError(f"DUCO_MODE must be auto, online or offline (got {mode!r})")
     if mode == "auto":
