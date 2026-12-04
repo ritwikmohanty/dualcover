@@ -59,6 +59,7 @@ class ClinicalDocument(BaseModel):
     patient: Patient
     line_items: list[LineItem] = Field(default_factory=list)
     findings: list[str] = Field(default_factory=list)
+    diagnoses: list[str] = Field(default_factory=list)  # ICD-10 codes inferred for the document
     laterality: Literal["right", "left"] | None = None
     service_dates: list[date] = Field(default_factory=list)
     total: Decimal = Decimal(0)
@@ -179,3 +180,13 @@ class ClaimResult(BaseModel):
     @property
     def insurers_pay(self) -> Decimal:
         return self.primary.paid + (self.secondary.paid if self.secondary else Decimal(0))
+
+
+class QueryIntent(BaseModel):
+    """What the user asked for, decomposed into goals the agent must satisfy before finishing."""
+
+    goals: list[Literal["primacy_surgery", "primacy_pt", "oop_estimate", "preauth_letters"]] = Field(default_factory=list)
+    insurers: list[str] = Field(default_factory=list)
+    patients: list[Patient] = Field(default_factory=list)
+    concerns: list[str] = Field(default_factory=list)
+    source: Literal["gemini", "rules"] = "rules"
