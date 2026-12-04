@@ -1,0 +1,2 @@
+# Used by Streamlit Community Cloud: installs this project and all its dependencies from pyproject.toml.
+.
