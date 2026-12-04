@@ -55,3 +55,6 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["B008"]  # typer.Option defaults are the documented Typer idiom
+
+[tool.ruff.lint.per-file-ignores]
+"app/streamlit_app.py" = ["E501"]  # inline CSS and the supported-inputs Markdown table read better unwrapped
