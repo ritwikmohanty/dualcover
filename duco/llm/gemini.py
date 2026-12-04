@@ -3,14 +3,16 @@
 Every public method either returns a value or raises ``LLMUnavailable`` — callers catch that one
 exception and fall back to their offline path, recording a ``fallback`` event in the agent trace.
 
-Each request has a timeout (``GEMINI_TIMEOUT_S``, default 45 s). A model that times out, is overloaded (5xx) or
-rate-limited (429) is skipped for the rest of the run, so one slow model costs at most one timeout, not one per call.
+Each request has a timeout (``GEMINI_TIMEOUT_S``, default 45 s). An overloaded (5xx) or rate-limited (429) model is
+retried twice with a short backoff. A model that still fails, or that timed out, is skipped for the rest of the run,
+so one slow model costs at most one timeout, not one per call.
 """
 
 from __future__ import annotations
 
 import io
 import os
+import time
 import wave
 from pathlib import Path
 from typing import TypeVar
@@ -22,7 +24,9 @@ from pydantic import BaseModel
 T = TypeVar("T", bound=BaseModel)
 
 DEFAULT_TIMEOUT_S = 45.0
+API_VERSION = "v1beta"  # the SDK's default (v1) rejects speechConfig, so Gemini TTS needs the beta API
 UNAVAILABLE_CODES = {429, 500, 502, 503, 504}
+RETRY_DELAYS_S = (1.0, 3.0)  # waits before the 2nd and 3rd attempt after an overload or rate-limit response
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf"}
 
 
@@ -42,16 +46,18 @@ def resolve_mode(override: str | None = None) -> str:
 
 class GeminiClient:
     def __init__(self, api_key: str, model: str, tts_model: str, timeout_s: float = DEFAULT_TIMEOUT_S,
-                 base_url: str | None = None) -> None:
+                 base_url: str | None = None, retry_delays: tuple[float, ...] = RETRY_DELAYS_S) -> None:
         from google import genai
         from google.genai import types
 
         self.model = model
         self.tts_model = tts_model
         self.timeout_s = timeout_s
+        self.retry_delays = retry_delays
         self._down: dict[str, str] = {}  # model → why it was given up on in this run
         self._client = genai.Client(api_key=api_key,
-                                    http_options=types.HttpOptions(timeout=int(timeout_s * 1000), base_url=base_url))
+                                    http_options=types.HttpOptions(api_version=API_VERSION, timeout=int(timeout_s * 1000),
+                                                                   base_url=base_url))
 
     @classmethod
     def from_env(cls, mode: str | None = None) -> GeminiClient | None:
@@ -71,12 +77,18 @@ class GeminiClient:
         """Run one SDK call; turn every failure into ``LLMUnavailable`` and remember models that are down."""
         if model in self._down:
             raise LLMUnavailable(f"{what} skipped: {model} was unavailable earlier in this run ({self._down[model]})")
-        try:
-            return fn()
-        except Exception as exc:  # network, timeout, quota, safety block, schema mismatch
-            if _is_unavailable(exc):
-                self._down[model] = type(exc).__name__ if not isinstance(exc, APIError) else f"HTTP {exc.code}"
-            raise LLMUnavailable(f"{what} failed: {exc}") from exc
+        for delay in (*self.retry_delays, None):
+            try:
+                return fn()
+            except Exception as exc:  # network, timeout, quota, safety block, schema mismatch
+                overloaded = isinstance(exc, APIError) and exc.code in UNAVAILABLE_CODES
+                if overloaded and delay is not None:
+                    time.sleep(delay)
+                    continue
+                if _is_unavailable(exc):
+                    self._down[model] = type(exc).__name__ if not isinstance(exc, APIError) else f"HTTP {exc.code}"
+                raise LLMUnavailable(f"{what} failed: {exc}") from exc
+        raise AssertionError("unreachable")
 
     def _parts(self, prompt: str, files: list[Path]) -> list:
         from google.genai import types
