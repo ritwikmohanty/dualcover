@@ -28,9 +28,9 @@ Requirements: macOS or Linux, **Python 3.12**, Tesseract, poppler (`brew install
 
 ```bash
 make setup     # .venv + dependencies + git hooks
-make test      # 62 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
+make test      # 63 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
 make demo      # full agent run → outputs/
-make ui        # Streamlit dashboard at http://localhost:8501
+make ui        # web app at http://localhost:8501 — upload documents or use the sample case
 ```
 
 **Online vs offline.** `cp .env.example .env` and add a `GEMINI_API_KEY` to turn on Gemini for:
@@ -143,7 +143,7 @@ duco/
 app/            Streamlit dashboard
 scripts/        mock input generator, git hooks
 inputs/         the four mock inputs
-tests/          62 tests (pytest + hypothesis + Streamlit AppTest)
+tests/          63 tests (pytest + hypothesis + Streamlit AppTest)
 ```
 
 > All people, providers, policies and identifiers are fictitious. Decision support only; amounts follow the
