@@ -49,7 +49,8 @@ PROMPTS: dict[str, str] = {
 def gemini_extract(llm, path: Path, kind: DocKind) -> ClinicalDocument:
     out: GeminiExtraction = llm.generate_json(PROMPTS[kind], GeminiExtraction, files=[path])
     patient = out.patient.strip().lower()
-    patient = "priya" if "priya" in patient else "aarav" if "aarav" in patient else ("priya" if kind == "pt_invoice" else "aarav")
+    default = "priya" if kind == "pt_invoice" else "aarav"
+    patient = "priya" if "priya" in patient else "aarav" if "aarav" in patient else default
     dates = []
     for d in out.service_dates:
         try:

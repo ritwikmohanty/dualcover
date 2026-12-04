@@ -107,7 +107,8 @@ def resolve_codes(doc: ClinicalDocument, llm=None) -> ClinicalDocument:
                 try:
                     suggestion = llm.generate_text(
                         f"Give only the single most likely CPT code (5 digits) for this billing line: {li.description}")
-                    suggestion = re.search(r"\b\d{5}\b", suggestion).group(0) if re.search(r"\b\d{5}\b", suggestion) else None
+                    found = re.search(r"\b\d{5}\b", suggestion)
+                    suggestion = found.group(0) if found else None
                 except LLMUnavailable:
                     suggestion = None
             if suggestion:
