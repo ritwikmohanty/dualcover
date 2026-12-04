@@ -152,9 +152,10 @@ balance 14,800 (incl. ₹5,000 above sub-limit). Plan B secondary: allowed 15,00
 ded 5,000; normal benefit 9,000; **B pays min(9,000, 14,800) = 9,000**. **Priya pays ₹5,800.** ✓ 15,200+9,000+5,800=30,000.
 
 *Aarav surgery ₹4,50,000* — Plan B primary: ded 15,000; coins 43,500; cost share 58,500 → OOP cap 50,000;
-benefit 400,000 → SI cap **B pays 3,00,000**; balance 1,50,000. Plan A secondary: deductible credit 15,000 → met;
+benefit 400,000 → capped by Plan B floater remaining 2,91,000 (Priya's PT secondary already used ₹9,000 of the
+shared ₹3,00,000) → **B pays 2,91,000**; balance 1,59,000. Plan A secondary: deductible credit 15,000 → met;
 coins 90,000 → OOP cap 60,000; normal benefit 3,90,000 (floater remaining 4,84,800);
-**A pays min(3,90,000, 1,50,000) = 1,50,000**. **Aarav pays ₹0.** ✓
+**A pays min(3,90,000, 1,59,000) = 1,59,000**. **Aarav pays ₹0.** ✓ 2,91,000+1,59,000=4,50,000.
 
 *Family total out-of-pocket: ₹5,800* vs **₹1,64,800 with no coordination** (primary only) → ₹1,59,000 saved.
 
