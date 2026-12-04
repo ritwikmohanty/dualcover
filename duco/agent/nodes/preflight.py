@@ -31,6 +31,8 @@ def preflight_node(state: DucoState, runtime: Runtime[RunContext]) -> dict:
     t.log("decision", f"Denial risk score {score}/100", score=score)
     update = {"packets": packets, "findings": findings, "risk_history": [*state.risk_history, score],
               "preflight_rounds": state.preflight_rounds + 1}
+    if state.preflight_rounds == 0:
+        update["initial_findings"] = findings
 
     blocking = [f for f in findings if f.severity in BLOCKING]
     if blocking and state.preflight_rounds + 1 < MAX_PREFLIGHT_ROUNDS:
