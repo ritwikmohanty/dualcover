@@ -65,5 +65,7 @@ def test_graph_preflight_loop_in_trace(tmp_path):
     held = next(p for p in s.packets if p.packet_id == "CL-B-PT")
     assert held.submitted_ref is None and held.hold_reason
     assert any(e.node == "preflight" and "Held CL-B-PT" in e.message for e in s.trace)
+    eob = next(f for f in s.initial_findings if f.code == "MISSING_PRIMARY_EOB")
+    assert eob.fix.startswith("Hold the claim until the primary plan settles")
     sec = next(p for p in s.packets if p.packet_id == "PA-A-SURGERY")
     assert sec.primary_eob_ref == s.preauth_refs["PA-B-SURGERY"]
