@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
@@ -20,6 +21,8 @@ def test_app_runs_and_shows_results():
         assert not at.exception
         state = at.session_state["duco_state"]
         assert state.status == "done"
+        out = Path(state.out_dir)
+        assert out.parent == ROOT / "outputs" / "ui-test" and out.name == Path(state.inputs_dir).name  # one folder per run
         page = "".join(m.value for m in at.markdown)
         assert "₹5,800" in page and "on hold" in page
         packets = next(df.value for df in at.dataframe if "Status" in df.value.columns)
