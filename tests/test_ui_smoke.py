@@ -27,7 +27,7 @@ def test_app_runs_and_shows_results():
         assert "₹5,800" in page and "on hold" in page
         packets = next(df.value for df in at.dataframe if "Status" in df.value.columns)
         held = packets.set_index("Packet").loc["CL-B-PT"]
-        assert held["Status"].startswith("Held") and held["Reference"] == "—"
+        assert held["Status"].startswith("Held") and held["Reference"] == "Not yet"
         assert (packets.set_index("Packet").drop("CL-B-PT")["Status"] == "Submitted").all()
     finally:
         os.environ.pop("DUCO_AUDIO_ENGINES", None)

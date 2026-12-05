@@ -54,7 +54,7 @@ def extract_documents(state: DucoState, runtime: Runtime[RunContext]) -> dict:
                 t.log("decision", f"{kind}: {note}")
         if kind in corrections:
             doc, changed = apply_correction(doc, corrections[kind])
-            t.log("decision", f"{kind}: applied the reviewer's correction — {'; '.join(changed)}")
+            t.log("decision", f"{kind}: applied the reviewer's correction: {'; '.join(changed)}")
         doc = resolve_codes(doc, llm=runtime.context.llm)
         t.log("tool", f"{kind} via {doc.source}"
               + (f" ({variant} preprocessing)" if doc.source == "ocr" else "")

@@ -141,12 +141,12 @@ def test_every_document_slot_accepts_images_and_pdf():
 
 
 @pytest.mark.parametrize("data", [
-    "Priya’s bills — please help".encode("utf-8-sig"),
-    "Priya’s bills — please help".encode("utf-16"),
-    "Priya’s bills — please help".encode("cp1252"),
+    "Priya’s bills, please help".encode("utf-8-sig"),
+    "Priya’s bills, please help".encode("utf-16"),
+    "Priya’s bills, please help".encode("cp1252"),
 ])
 def test_transcripts_in_any_common_encoding_are_decoded(data):
-    assert decode_text(data) == "Priya’s bills — please help"
+    assert decode_text(data) == "Priya’s bills, please help"
 
 
 def test_selected_goals_are_added_only_when_the_request_misses_them():
@@ -176,3 +176,13 @@ def test_sample_inputs_pass_the_upload_checks():
     for kind, name in (("pt_invoice", "priya_pt_invoice.png"), ("mri_report", "aarav_mri_report.pdf"),
                        ("surgeon_estimate", "surgeon_estimate.jpg")):
         assert check_upload(kind, name, Path(INPUTS / name).read_bytes()).level == "ready", name
+
+
+def test_gemini_text_never_contains_em_dashes():
+    def generate_content(model, contents, config=None):
+        return SimpleNamespace(text="The ACL is torn — surgery is needed—soon.")
+
+    client = GeminiClient(api_key="test", model="m-flash", tts_model="m-tts")
+    client._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    assert client.generate_text("rewrite") == "The ACL is torn, surgery is needed, soon."
+    assert "—" not in client.transcribe(b"RIFF", "audio/wav")

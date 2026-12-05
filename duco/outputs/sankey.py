@@ -37,7 +37,7 @@ def build_figure(state) -> go.Figure:
     names = {pol.plan_id: pol.insurer_name for pol in state.policies.values()}
     src, tgt, val, lcol, hover = [], [], [], [], []
     for r in state.results:
-        who = "Aarav — knee surgery" if r.kind == "surgery" else "Priya — physiotherapy"
+        who = "Aarav: knee surgery" if r.kind == "surgery" else "Priya: physiotherapy"
         c = node(r.claim_id, f"{who}<br>{inr(r.billed)}", CLAIM_COLOR)
         for pay in filter(None, [r.primary, r.secondary]):
             if pay.paid <= 0:
@@ -70,7 +70,7 @@ def build_figure(state) -> go.Figure:
                   hovertemplate="%{customdata}<extra></extra>"),
     ))
     fig.update_layout(
-        title=dict(text=(f"Who pays what — family out-of-pocket <b>{inr(state.family_oop)}</b> "
+        title=dict(text=(f"Who pays what: family out-of-pocket <b>{inr(state.family_oop)}</b> "
                          f"(vs {inr(state.baseline)} without coordinating benefits)"), x=0.02, font=dict(size=18)),
         font=dict(family="Inter, Helvetica, Arial, sans-serif", size=13, color="#0f172a"),
         paper_bgcolor="white", margin=dict(l=20, r=20, t=70, b=20), height=460,
@@ -88,7 +88,7 @@ def render_sankey(state, out: Path) -> dict[str, Path | str]:
         png = out / "cost_flow.png"
         fig.write_image(png, width=1200, height=520, scale=2)
         result["png"] = png
-    except Exception as exc:  # kaleido/Chrome not available — HTML remains the primary artefact
+    except Exception as exc:  # kaleido/Chrome not available; HTML remains the primary artefact
         first = next((line.strip() for line in str(exc).splitlines() if line.strip()), type(exc).__name__)
         result["png_error"] = first[:160]
     return result

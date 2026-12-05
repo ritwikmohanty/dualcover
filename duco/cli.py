@@ -14,7 +14,7 @@ from duco.agent.trace import TraceEvent
 from duco.llm.gemini import LLMUnavailable
 from duco.models import inr
 
-app = typer.Typer(add_completion=False, help="DuCO-Agent — dual coverage coordination of benefits.")
+app = typer.Typer(add_completion=False, help="DuCO-Agent: dual coverage coordination of benefits.")
 console = Console()
 
 STYLE = {"start": "bold cyan", "tool": "white", "decision": "green", "retry": "yellow", "fallback": "yellow",
@@ -81,9 +81,9 @@ def run_cmd(
     for col in ("Claim", "Billed", "Primary", "Secondary", "Patient pays"):
         table.add_column(col, justify="right" if col != "Claim" else "left")
     for r in state.results:
-        table.add_row(f"{r.patient.title()} — {r.kind.replace('_', ' ')}", inr(r.billed),
+        table.add_row(f"{r.patient.title()}: {r.kind.replace('_', ' ')}", inr(r.billed),
                       f"Plan {r.primary.plan_id}: {inr(r.primary.paid)}",
-                      f"Plan {r.secondary.plan_id}: {inr(r.secondary.paid)}" if r.secondary else "—",
+                      f"Plan {r.secondary.plan_id}: {inr(r.secondary.paid)}" if r.secondary else "None",
                       inr(r.patient_pays))
     console.print(table)
     console.print(f"[bold green]Family out-of-pocket: {inr(state.family_oop)}[/]  "

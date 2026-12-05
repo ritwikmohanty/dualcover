@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DuCO-Agent report — Sen family</title>
+<title>DuCO-Agent report: Sen family</title>
 <script src="https://cdn.plot.ly/plotly-{{ plotlyjs_version }}.min.js" charset="utf-8"></script>
 <style>
   :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --navy:#1e3a5f; --a:#2563eb; --b:#0d9488; --fam:#e11d48;
@@ -70,13 +70,13 @@
   </section>
 
   <section>
-    <h2>Which plan pays first — and how much</h2>
+    <h2>Which plan pays first, and how much</h2>
     <table>
       <tr><th>Bill</th><th class="n">Billed</th><th>Primary</th><th>Secondary</th><th class="n">You pay</th></tr>
       {% for r in results %}
       <tr><td>{{ labels[r.kind] }}</td><td class="n">{{ inr(r.billed) }}</td>
         <td><span class="pill {{ r.primary.plan_id }}">Plan {{ r.primary.plan_id }}</span> {{ inr(r.primary.paid) }}</td>
-        <td>{% if r.secondary %}<span class="pill {{ r.secondary.plan_id }}">Plan {{ r.secondary.plan_id }}</span> {{ inr(r.secondary.paid) }}{% else %}—{% endif %}</td>
+        <td>{% if r.secondary %}<span class="pill {{ r.secondary.plan_id }}">Plan {{ r.secondary.plan_id }}</span> {{ inr(r.secondary.paid) }}{% else %}None{% endif %}</td>
         <td class="n"><b>{{ inr(r.patient_pays) }}</b></td></tr>
       {% endfor %}
     </table>
@@ -100,7 +100,7 @@
       <h2>Audio briefing</h2>
       {% for lang, label in [("en", "English"), ("hi", "हिन्दी (Hindi)")] %}
       <h3>{{ label }}</h3>
-      {% if audio.get(lang) %}<audio controls src="{{ audio[lang] }}"></audio>{% else %}<p class="muted">Audio engine unavailable — transcript below.</p>{% endif %}
+      {% if audio.get(lang) %}<audio controls src="{{ audio[lang] }}"></audio>{% else %}<p class="muted">Audio engine unavailable. The transcript is below.</p>{% endif %}
       <details><summary class="muted">Transcript</summary><p>{{ transcripts[lang] }}</p></details>
       {% endfor %}
     </section>
@@ -110,7 +110,7 @@
         <tr><th>Letter</th><th>To</th><th>Ref</th></tr>
         {% for l in letters %}
         <tr><td><a href="{{ l.pdf_name }}">{{ l.title }}</a><br><span class="muted">{{ l.role }} payer · justification: {{ l.justification_source }}</span></td>
-            <td>{{ l.insurer }}</td><td>{% if l.reference %}{{ l.reference }}{% elif l.hold %}<span class="pill medium">Held until Plan {{ l.hold_plan }} settles</span>{% else %}—{% endif %}</td></tr>
+            <td>{{ l.insurer }}</td><td>{% if l.reference %}{{ l.reference }}{% elif l.hold %}<span class="pill medium">Held until Plan {{ l.hold_plan }} settles</span>{% else %}Not yet{% endif %}</td></tr>
         {% endfor %}
       </table>
     </section>
@@ -147,7 +147,7 @@
       {% endfor %}
     </table>
   </section>
-  <footer>Decision support only — amounts follow the mock policy terms and are subject to each insurer's final adjudication. Contains confidential health information.</footer>
+  <footer>Decision support only. Amounts follow the mock policy terms and are subject to each insurer's final adjudication. Contains confidential health information.</footer>
 </main>
 </body>
 </html>

@@ -53,8 +53,8 @@ def breakdown_dict(state) -> dict:
 
 
 def _row(r: ClaimResult) -> str:
-    s = f"Plan {r.secondary.plan_id} — {inr(r.secondary.paid)}" if r.secondary else "—"
-    return (f"| {KIND_LABEL.get(r.kind, r.kind)} | {inr(r.billed)} | Plan {r.primary.plan_id} — {inr(r.primary.paid)} "
+    s = f"Plan {r.secondary.plan_id}: {inr(r.secondary.paid)}" if r.secondary else "None"
+    return (f"| {KIND_LABEL.get(r.kind, r.kind)} | {inr(r.billed)} | Plan {r.primary.plan_id}: {inr(r.primary.paid)} "
             f"| {s} | **{inr(r.patient_pays)}** |")
 
 
@@ -64,13 +64,13 @@ def render_breakdown(state, out: Path) -> dict[str, Path]:
     json_path = out / "breakdown.json"
     json_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    lines = ["# DuCO-Agent — Financial Breakdown", "",
+    lines = ["# DuCO-Agent financial breakdown", "",
              "| Claim | Billed | Primary pays | Secondary pays | You pay |", "|---|---:|---:|---:|---:|",
              *[_row(r) for r in state.results], "",
              f"**Family out-of-pocket: {inr(state.family_oop)}** (without coordinating benefits: "
              f"{inr(state.baseline)}; saved {inr(state.baseline - state.family_oop)})", ""]
     for r in state.results:
-        lines += [f"## {KIND_LABEL.get(r.kind, r.kind)} — {inr(r.billed)}", "", f"_{r.citation}_", ""]
+        lines += [f"## {KIND_LABEL.get(r.kind, r.kind)}: {inr(r.billed)}", "", f"_{r.citation}_", ""]
         for pay in filter(None, [r.primary, r.secondary]):
             lines.append(f"**Plan {pay.plan_id} ({pay.role})**")
             lines += [f"{i}. {s}" for i, s in enumerate(pay.steps, 1)]

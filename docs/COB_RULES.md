@@ -1,4 +1,4 @@
-# Coordination of Benefits — Rules & Worked Example
+# Coordination of Benefits: rules and worked example
 
 DuCO-Agent's money math is **deterministic Python** (`duco/cob/`). The LLM never computes amounts.
 All values are `Decimal` rupees, rounded half-up to whole rupees after every step.
@@ -19,7 +19,7 @@ as an employee/subscriber is **primary**. The plan that covers them as a depende
 
 ## 2. Plans
 
-| | Plan A — Insurer1 | Plan B — Insurer2 |
+| | Plan A (Insurer1) | Plan B (Insurer2) |
 |---|---|---|
 | Sum insured | ₹5,00,000 family floater | ₹3,00,000 family floater |
 | Deductible / member / year | ₹10,000 | ₹15,000 |
@@ -49,7 +49,7 @@ service-date order, so earlier claims affect later ones.
 
 ## 4. Worked example
 
-### Priya — physical therapy ₹30,000 (12 sessions, 05-10-2026 → 20-11-2026)
+### Priya: physical therapy ₹30,000 (12 sessions, 05-10-2026 → 20-11-2026)
 
 | Step | Plan A (primary) | Plan B (secondary) |
 |---|---|---|
@@ -61,7 +61,7 @@ service-date order, so earlier claims affect later ones.
 
 **Priya pays ₹5,800.** Check: 15,200 + 9,000 + 5,800 = 30,000.
 
-### Aarav — ACL reconstruction + meniscectomy ₹4,50,000 (planned 18-12-2026)
+### Aarav: ACL reconstruction + meniscectomy ₹4,50,000 (planned 18-12-2026)
 
 | Step | Plan B (primary) | Plan A (secondary) |
 |---|---|---|

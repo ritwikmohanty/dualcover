@@ -13,8 +13,8 @@ Aarav needs ACL reconstruction (₹4,50,000), and Priya has an unpaid physiother
 
 | | Without coordination | **With DuCO-Agent** |
 |---|---:|---:|
-| Aarav — knee surgery ₹4,50,000 | ₹1,50,000 | **₹0** |
-| Priya — physiotherapy ₹30,000 | ₹14,800 | **₹5,800** |
+| Aarav: knee surgery ₹4,50,000 | ₹1,50,000 | **₹0** |
+| Priya: physiotherapy ₹30,000 | ₹14,800 | **₹5,800** |
 | **Family out of pocket** | **₹1,64,800** | **₹5,800** |
 | Claim-denial risk (pre-flight score) | 100 / 100 | **0 / 100** |
 
@@ -30,7 +30,7 @@ Requirements: macOS or Linux, **Python 3.12**, Tesseract, poppler (`brew install
 make setup     # .venv + dependencies + git hooks
 make test      # 92 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
 make demo      # full agent run → outputs/
-make ui        # web app at http://localhost:8501 — upload documents or use the sample case
+make ui        # web app at http://localhost:8501 (upload documents or use the sample case)
 ```
 
 **What the web app accepts.** Every upload is opened and checked before the run, and problems are reported on its

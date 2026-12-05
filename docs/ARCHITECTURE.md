@@ -1,4 +1,4 @@
-# DuCO-Agent — Architecture
+# DuCO-Agent architecture
 
 ## The graph
 
@@ -32,15 +32,15 @@ graph TD;
 |---|---|---|---|
 | `planner` | `agent/nodes/planner.py` | Gemini or rules transcript parser | Goals to satisfy, plan of steps |
 | `extract` | `agent/nodes/extraction.py` | Gemini vision · OpenCV + Tesseract · pdfplumber · CPT/ICD resolver | Structured documents with confidence |
-| `validate` | `agent/nodes/validation.py` | — | Re-extract (which documents, which strategy), proceed, or escalate |
+| `validate` | `agent/nodes/validation.py` | (rules only) | Re-extract (which documents, which strategy), proceed, or escalate |
 | `coverage` | `agent/nodes/coverage.py` | Insurer API client (retry/backoff) | Enrollments, policy terms, year-to-date accumulators |
 | `cob` | `agent/nodes/cob.py` | Order-of-benefit rules, adjudicator (calculator) | Primary/secondary per claim and every rupee |
 | `reconcile` | `agent/nodes/reconcile.py` | Cross-check against documents and the accumulator ledger | Release results or escalate |
 | `preflight` | `agent/nodes/preflight.py` | Denial audit rules, risk score, insurer pre-auth API | Fix, submit, or hold |
 | `fix_packets` | `agent/nodes/preflight.py` | Fixer (facts from documents and adjudication only) | How each finding is resolved |
-| `outputs` | `agent/nodes/outputs.py` | ReportLab, Plotly, TTS engines, Jinja2 | — |
-| `goal_check` | `agent/nodes/goal_check.py` | — | `done` vs `incomplete` |
-| `human_review` | `agent/nodes/goal_check.py` | — | Safe stop with the reasons; the web app asks for the missing value and re-runs with `corrections.json` |
+| `outputs` | `agent/nodes/outputs.py` | ReportLab, Plotly, TTS engines, Jinja2 | (none) |
+| `goal_check` | `agent/nodes/goal_check.py` | (rules only) | `done` vs `incomplete` |
+| `human_review` | `agent/nodes/goal_check.py` | (rules only) | Safe stop with the reasons; the web app asks for the missing value and re-runs with `corrections.json` |
 
 ## Loops and limits
 

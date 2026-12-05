@@ -15,7 +15,7 @@ def _enrollment(enrollments: list[Enrollment], plan_id: str, member: str) -> Enr
 
 def build_packets(claims, results: list[ClaimResult], policies: dict[str, PlanPolicy],
                   enrollments: list[Enrollment]) -> list[PreauthPacket]:
-    """First drafts — exactly what the extracted documents say, nothing more (the auditor finds the gaps)."""
+    """First drafts: exactly what the extracted documents say, nothing more (the auditor finds the gaps)."""
     by_id = {r.claim_id: r for r in results}
     packets: list[PreauthPacket] = []
     for claim in claims:
@@ -65,7 +65,7 @@ def audit(packets: list[PreauthPacket], claims, results: list[ClaimResult], poli
                         packet_id=f"RA-{pol.plan_id}-PT", code="PT_SESSION_LIMIT", severity="high",
                         message=(f"Plan {pol.plan_id} requires authorization for physiotherapy beyond "
                                  f"{pol.pt_preauth_session_threshold} sessions; {claim.sessions} were delivered "
-                                 f"with no authorization on file — sessions "
+                                 f"with no authorization on file: sessions "
                                  f"{pol.pt_preauth_session_threshold + 1}–{claim.sessions} would be denied."),
                         fix=f"File a retrospective authorization with Plan {pol.plan_id} with treatment notes."))
 

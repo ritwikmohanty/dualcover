@@ -12,9 +12,9 @@ Purpose = Literal["preauth_surgery", "retro_auth_pt", "secondary_claim_pt"]
 Severity = Literal["high", "medium", "low"]
 
 PURPOSE_TITLE = {
-    "preauth_surgery": "Request for Pre-Authorization — Planned Knee Surgery",
-    "retro_auth_pt": "Request for Retrospective Authorization — Physiotherapy Beyond Session Limit",
-    "secondary_claim_pt": "Secondary Claim Submission — Physiotherapy (Coordination of Benefits)",
+    "preauth_surgery": "Request for Pre-Authorization: Planned Knee Surgery",
+    "retro_auth_pt": "Request for Retrospective Authorization: Physiotherapy Beyond Session Limit",
+    "secondary_claim_pt": "Secondary Claim Submission: Physiotherapy (Coordination of Benefits)",
 }
 
 

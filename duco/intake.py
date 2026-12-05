@@ -1,6 +1,6 @@
 """Upload intake: check every file before a run, then save it in the form the extractors read.
 
-The web app accepts what people actually have — a phone photo (any orientation, HEIC from an iPhone), a scan, a
+The web app accepts what people actually have: a phone photo (any orientation, HEIC from an iPhone), a scan, a
 PDF bill, a scanned or born-digital report, a typed request, a ``.txt`` transcript in any common encoding, or a
 voice note. Problems are reported in plain words before the agent starts, never discovered half-way through a run.
 """
@@ -95,13 +95,13 @@ def check_upload(kind: DocKind, filename: str, data: bytes) -> UploadCheck:
         return UploadCheck("error", "Unsupported file", [f"“.{ext}” files can't be read here. Use "
                                                          f"{', '.join(e.upper() for e in ACCEPTED[kind])}."])
     if not data:
-        return UploadCheck("error", "Empty file", ["The file is empty — try exporting or downloading it again."])
+        return UploadCheck("error", "Empty file", ["The file is empty. Try exporting or downloading it again."])
     try:
         if ext == "pdf":
             return _check_pdf(kind, data)
         img = _open_image(data)
     except Image.DecompressionBombError:
-        return UploadCheck("error", "Image too large", ["The image is too large to open safely — resize it first."])
+        return UploadCheck("error", "Image too large", ["The image is too large to open safely. Resize it first."])
     except (UnidentifiedImageError, OSError, ValueError, pdfium.PdfiumError):
         what = "a PDF" if ext == "pdf" else "an image"
         return UploadCheck("error", "Unreadable file", [f"The file could not be opened as {what}. It may be damaged, "
@@ -123,7 +123,7 @@ def _check_pdf(kind: DocKind, data: bytes) -> UploadCheck:
     if kind != "mri_report" and count > 1:
         problems.append(f"This PDF has {count} pages; only page 1 is read. Upload the page with the amounts.")
     if kind == "mri_report":
-        layer = f"text layer ({words} words)" if words >= MIN_TEXT_WORDS else "scanned — read with OCR"
+        layer = f"text layer ({words} words)" if words >= MIN_TEXT_WORDS else "scanned, read with OCR"
     else:
         layer = "page 1 read as an image"
     pages_label = f"{count} page" + ("s" if count != 1 else "")

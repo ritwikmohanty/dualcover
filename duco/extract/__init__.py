@@ -27,7 +27,7 @@ def _missing(field: str, value, other) -> bool:
 
 
 def fill_missing(doc: ClinicalDocument, others: list[tuple[str, ClinicalDocument]]) -> ClinicalDocument:
-    """Fill fields this reading lacks from other readings of the same document — only when those readings agree.
+    """Fill fields this reading lacks from other readings of the same document, only when those readings agree.
 
     A value this reading has is never replaced, and readings that disagree are left for the validator to escalate:
     the agent combines what the document says, it does not guess.

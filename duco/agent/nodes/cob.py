@@ -18,7 +18,7 @@ def coordinate_benefits(state: DucoState, runtime: Runtime[RunContext]) -> dict:
     for claim in sorted(state.claims, key=lambda c: (c.service_date, c.claim_id)):
         order = determine_order(claim, state.enrollments)
         orders.append(order)
-        t.log("decision", f"{claim.claim_id}: Plan {order.primary} primary, Plan {order.secondary} secondary — "
+        t.log("decision", f"{claim.claim_id}: Plan {order.primary} primary, Plan {order.secondary} secondary: "
               f"{order.rule}", rule=order.rule)
         r = adjudicate_claim(claim, order, state.policies, ledger)
         t.log("tool", f"calculator: {claim.claim_id} Plan {r.primary.plan_id} {inr(r.primary.paid)}"

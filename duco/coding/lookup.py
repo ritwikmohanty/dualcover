@@ -115,7 +115,7 @@ def resolve_codes(doc: ClinicalDocument, llm=None) -> ClinicalDocument:
                 li.cpt = suggestion
                 doc.notes.append(f"LLM-suggested CPT {suggestion} for '{li.description}' (unverified)")
             else:
-                doc.notes.append(f"No code found for '{li.description}' — {method}")
+                doc.notes.append(f"No code found for '{li.description}' ({method})")
         family = CPT_TO_DX_FAMILY.get(li.cpt or "")
         if family and family in dx:
             li.icd10 = [dx[family]]
