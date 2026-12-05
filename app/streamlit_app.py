@@ -9,6 +9,8 @@ import io
 import json
 import os
 import shutil
+import sys
+import time
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +19,25 @@ import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 
+
+def drop_stale_duco_modules() -> None:
+    """Forget the duco package if any of its files changed on disk since it was imported.
+
+    Streamlit Cloud applies a push by rerunning this page in the same Python process, so modules imported before
+    the push would otherwise stay in memory and clash with the new page (an ImportError on a renamed or new name).
+    """
+    loaded_at = getattr(sys.modules.get("duco"), "__loaded_at__", None)
+    if loaded_at is None:
+        return
+    newest = max(p.stat().st_mtime for p in (Path(__file__).resolve().parents[1] / "duco").rglob("*.py"))
+    if newest > loaded_at:
+        for name in [n for n in sys.modules if n == "duco" or n.startswith("duco.")]:
+            del sys.modules[name]
+
+
+drop_stale_duco_modules()
+
+import duco  # imported after the stale-module check above, on purpose
 from duco.agent import MissingInputError, run
 from duco.agent.state import CORRECTIONS_FILE, DOC_FILES, QUERY_FILE
 from duco.agent.trace import TraceEvent
@@ -35,6 +56,9 @@ from duco.llm.gemini import GeminiClient, LLMUnavailable
 from duco.models import inr
 from duco.outputs import build_figure
 from duco.outputs.breakdown import KIND_LABEL
+
+if not hasattr(duco, "__loaded_at__"):
+    duco.__loaded_at__ = time.time()
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "inputs"

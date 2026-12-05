@@ -113,3 +113,33 @@ def test_review_page_takes_the_missing_date_and_finishes_the_run(tmp_path):
     finally:
         os.environ.pop("DUCO_AUDIO_ENGINES", None)
         os.environ.pop("DUCO_UI_OUT_DIR", None)
+
+
+def test_page_reloads_duco_modules_changed_on_disk_after_a_deploy():
+    """Streamlit Cloud reruns the page after a push without restarting Python; stale duco modules must not survive."""
+    import sys
+    import time
+
+    def duco_modules() -> dict:
+        return {n: m for n, m in sys.modules.items() if n == "duco" or n.startswith("duco.")}
+
+    saved = duco_modules()
+    source = ROOT / "duco" / "agent" / "state.py"
+    stat = source.stat()
+    try:
+        at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=60)
+        at.run()
+        assert not at.exception
+        before = sys.modules["duco.agent.state"]
+        at.run()
+        assert sys.modules["duco.agent.state"] is before  # nothing changed on disk: keep the loaded modules
+        later = time.time() + 5
+        os.utime(source, (later, later))  # a deploy updated a duco file
+        at.run()
+        assert not at.exception
+        assert sys.modules["duco.agent.state"] is not before
+    finally:
+        os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        for name in duco_modules():
+            del sys.modules[name]
+        sys.modules.update(saved)
