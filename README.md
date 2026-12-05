@@ -47,6 +47,24 @@ and then skipped for the rest of the run, so a busy model costs one fallback, no
 .venv/bin/duco run --inputs inputs --out outputs --mode auto
 ```
 
+## Deploy (Streamlit Community Cloud)
+
+The repo is ready to deploy as is: `requirements.txt` installs this project, and `packages.txt` installs Tesseract and
+poppler on the server.
+
+1. On [share.streamlit.io](https://share.streamlit.io), create an app from this repository, branch `main`, main file
+   `app/streamlit_app.py`. Under **Advanced settings**, choose **Python 3.12**.
+2. In **Secrets**, add:
+   ```toml
+   GEMINI_API_KEY = "your-key"
+   GEMINI_MODEL = "gemini-2.5-flash"
+   ```
+   Without a key the app still runs fully offline (OCR, templates, gTTS audio).
+3. Keep the app's sharing limited to the people who will demo it: anyone who can open it can spend your Gemini quota.
+
+Each run writes to its own folder, so several people can use the deployed app at once. Vercel is not suitable: the
+agent needs system OCR binaries and a long-running server.
+
 ## What you get (`outputs/`)
 
 | File | What it is |
