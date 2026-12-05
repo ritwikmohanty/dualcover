@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -23,3 +24,20 @@ def load_script(name: str):
 @pytest.fixture(scope="session")
 def inputs_dir() -> Path:
     return INPUTS
+
+
+def copy_without_planned_date(folder: Path) -> Path:
+    """The sample case with the planned-date line painted out of the estimate photo, so no reading can find it."""
+    import pytesseract
+    from PIL import Image, ImageDraw
+
+    for f in INPUTS.iterdir():
+        if f.is_file():
+            shutil.copy(f, folder / f.name)
+    img = Image.open(INPUTS / "surgeon_estimate.jpg").convert("RGB")
+    data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DICT)
+    i = next(k for k, w in enumerate(data["text"]) if w.lower().startswith("planned"))
+    top, height = data["top"][i], data["height"][i]
+    ImageDraw.Draw(img).rectangle([0, top - 6, img.width, top + height + 6], fill="white")
+    img.save(folder / "surgeon_estimate.jpg", "JPEG", quality=95)
+    return folder

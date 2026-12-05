@@ -1,4 +1,4 @@
-"""DuCO-Agent web app — upload a family's medical documents, run the agent, review every output.
+"""DuCO-Agent web app: upload a family's medical documents, run the agent, review every output.
 
 Launch with ``make ui``. Design: light editorial layout (serif headlines, thin rules, mono labels, one blue accent).
 """
@@ -6,6 +6,7 @@ Launch with ``make ui``. Design: light editorial layout (serif headlines, thin r
 from __future__ import annotations
 
 import io
+import json
 import os
 import shutil
 import zipfile
@@ -17,7 +18,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from duco.agent import MissingInputError, run
-from duco.agent.state import DOC_FILES, QUERY_FILE
+from duco.agent.state import CORRECTIONS_FILE, DOC_FILES, QUERY_FILE
 from duco.agent.trace import TraceEvent
 from duco.extract.transcript import parse_query_rules
 from duco.intake import (
@@ -57,7 +58,7 @@ SLOTS = [
 FORMATS = "PNG, JPG, HEIC, WEBP, TIFF, BMP or PDF · up to 25 MB"
 STATUS_PILL = {"ready": ("ok", "Ready"), "warn": ("hold", "Check"), "error": ("err", "Can't use")}
 
-st.set_page_config(page_title="DuCO-Agent — coordination of benefits", page_icon="✳", layout="wide",
+st.set_page_config(page_title="DuCO-Agent", page_icon="✳", layout="wide",
                    initial_sidebar_state="collapsed")
 
 st.markdown("""
@@ -65,7 +66,7 @@ st.markdown("""
 @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 :root { --ink:#111111; --muted:#5f5f5f; --rule:#e4e4e1; --paper:#ffffff; --bg:#fafaf8; --blue:#2b5bd7; --blue-ink:#1d43a8; }
 html, body, [data-testid="stAppViewContainer"] { background: var(--bg); }
-[data-testid="stAppViewContainer"] *:not([data-testid="stIconMaterial"]):not(.material-symbols-rounded) { font-family: 'Inter', system-ui, sans-serif; }
+[data-testid="stAppViewContainer"] *:not([data-testid="stIconMaterial"]):not([data-testid^="stExpanderIcon"]):not(.material-symbols-rounded) { font-family: 'Inter', system-ui, sans-serif; }
 [data-testid="stHeader"] { background: transparent; }
 .block-container { max-width: 1180px; padding-top: 1.2rem; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule);
   background: var(--bg); }
@@ -148,7 +149,7 @@ st.markdown(f"""
 <div class="hero">
 <h1>Two policies. One family.<br><i>No surprise bills.</i></h1>
 <p class="lead">DuCO-Agent reads your medical bills, scans and reports, asks both insurers what you are covered for,
-works out which plan pays first and exactly what you owe — then writes the pre-authorization letters for you.</p>
+works out which plan pays first and exactly what you owe, then writes the pre-authorization letters for you.</p>
 <p class="sub">Every rupee is computed by deterministic, tested rules. The AI reads and writes; it never does the maths.</p>
 <span class="chip">&gt; duco run --inputs inputs --mode auto</span>
 </div>""", unsafe_allow_html=True)
@@ -191,11 +192,11 @@ source = st.segmented_control("Documents", ["Use the sample case", "Upload my ow
                               key="source", label_visibility="collapsed") or "Use the sample case"
 use_sample = source == "Use the sample case"
 if use_sample:
-    st.caption("Sample case: Priya and Aarav Sen — a crumpled physiotherapy invoice, an MRI report PDF, a phone photo "
+    st.caption("Sample case: Priya and Aarav Sen, with a crumpled physiotherapy invoice, an MRI report PDF, a phone photo "
                "of the surgeon's estimate and their written request.")
 else:
     n1, n2 = st.columns([3, 1], gap="medium")
-    n1.caption("The two mock insurers hold the Sen family's policies, so upload Priya's or Aarav's documents — a phone "
+    n1.caption("The two mock insurers hold the Sen family's policies, so upload Priya's or Aarav's documents: a phone "
                f"photo, a scan or a PDF ({FORMATS}). Each file is checked as soon as it is added. A card left empty can "
                "use the sample file instead.")
     n2.download_button("Sample files (.zip) ↓", sample_zip(), file_name="duco_sample_inputs.zip", key="dl-samples",
@@ -225,7 +226,7 @@ for col, slot in zip(st.columns(3, gap="medium"), SLOTS, strict=True):
 
 st.markdown('<div class="card" style="margin-top:1rem"><div class="label">04 · Text, voice note or transcript</div>'
             '<div class="title">What do you need help with?</div><div class="hint">Plain language is fine. Say who is '
-            'being treated and what you want — or just tick what the answer must cover.</div></div>',
+            'being treated and what you want, or just tick what the answer must cover.</div></div>',
             unsafe_allow_html=True)
 if st.session_state.get("query_for") != source:  # switching between the sample and your own documents resets the text
     st.session_state["query_text"] = (SAMPLE / QUERY_FILE).read_text(encoding="utf-8").strip() if use_sample else ""
@@ -267,7 +268,7 @@ if final_query:
     asks = {"primacy_surgery": "who pays first for the surgery", "primacy_pt": "who pays first for the physiotherapy",
             "oop_estimate": "what you will pay", "preauth_letters": "pre-authorization letters"}
     st.markdown('<div class="understood">DuCO-Agent will work out: <b>'
-                + ("</b> · <b>".join(asks[g] for g in intent.goals) or "—") + "</b>"
+                + ("</b> · <b>".join(asks[g] for g in intent.goals) or "nothing yet") + "</b>"
                 + (f" &nbsp;|&nbsp; for <b>{', '.join(p.title() for p in intent.patients)}</b>" if intent.patients else "")
                 + "</div>", unsafe_allow_html=True)
 
@@ -290,7 +291,7 @@ rows, blockers = [], []
 for slot in SLOTS:
     entry = docs[slot["kind"]]
     if entry is None:
-        rows.append(("no", "✗", slot["title"], "missing — upload a file or tick “Use the sample file instead”"))
+        rows.append(("no", "✗", slot["title"], "missing: upload a file or tick “Use the sample file instead”"))
         blockers.append(slot["title"])
     elif entry["check"].level == "error":
         rows.append(("no", "✗", slot["title"], entry["check"].problems[0]))
@@ -301,22 +302,22 @@ for slot in SLOTS:
 if final_query:
     rows.append(("ok", "✓", "Your request", f"{len(final_query.split())} words"))
 else:
-    rows.append(("no", "✗", "Your request", "type, record or upload what you need — or tick at least one goal"))
+    rows.append(("no", "✗", "Your request", "type, record or upload what you need, or tick at least one goal"))
     blockers.append("your request")
 st.markdown('<div class="ready"><div class="tag" style="margin-bottom:0.4rem">Ready to run</div>'
             + "".join(f'<div class="row"><span class="mark {c}">{m}</span><span>{t}</span>'
-                      f'<span class="note">— {n}</span></div>' for c, m, t, n in rows) + "</div>",
+                      f'<span class="note">{n}</span></div>' for c, m, t, n in rows) + "</div>",
             unsafe_allow_html=True)
 
 e1, e2, e3 = st.columns([1.2, 1.6, 1.2], gap="medium")
 with e1:
     engines = ["auto", "offline", "online"] if has_key() else ["auto", "offline"]
     engine = st.selectbox("AI engine", engines, key="engine",
-                          format_func={"auto": "Auto — Gemini if a key is set", "offline": "Offline — local OCR only",
-                                       "online": "Online — Gemini required"}.get)
+                          format_func={"auto": "Auto: Gemini if a key is set", "offline": "Offline: local OCR only",
+                                       "online": "Online: Gemini required"}.get)
 with e2:
     st.markdown(f"<div style='padding-top:2.1rem' class='tag'>Gemini key: "
-                f"{'connected' if has_key() else 'not set — runs fully offline'}</div>", unsafe_allow_html=True)
+                f"{'connected' if has_key() else 'not set, runs fully offline'}</div>", unsafe_allow_html=True)
 with e3:
     st.markdown("<div style='height:1.75rem'></div>", unsafe_allow_html=True)
     go = st.button("Coordinate benefits ↗", type="primary", key="run", width="stretch", disabled=bool(blockers))
@@ -335,31 +336,40 @@ def stage_inputs() -> Path | None:
                 shutil.copy(SAMPLE / target.name, target)
             else:
                 save_upload(slot["kind"], entry["name"], entry["data"], target)
-        except Exception as exc:  # checked already, but a file can still fail to convert — say which one
+        except Exception as exc:  # checked already, but a file can still fail to convert, so say which one
             st.error(f"{slot['title']}: could not be prepared ({exc}).")
             return None
     (folder / QUERY_FILE).write_text(final_query, encoding="utf-8")
     return folder
 
 
+def run_agent(folder: Path, out: Path, mode: str):
+    """Run the agent with live progress; ``None`` when it could not start."""
+    with st.status("DuCO-Agent is working…", expanded=True) as box:
+        def on_event(ev: TraceEvent) -> None:
+            if ev.kind != "end":
+                box.markdown(f"<span style='font-size:0.85rem'>{KIND_ICON[ev.kind]} <b>{ev.node}</b>: "
+                             f"{ev.message}</span>", unsafe_allow_html=True)
+        try:
+            result = run(folder, out, mode=mode, on_event=on_event)
+        except (MissingInputError, LLMUnavailable, OSError, ValueError) as exc:
+            box.update(label=f"Could not run: {exc}", state="error")
+            return None
+        label = {"done": "Done: all goals met", "incomplete": "Finished with unmet goals",
+                 "needs_human_review": "Stopped for human review"}[result.status]
+        box.update(label=label, state="complete" if result.status == "done" else "error", expanded=False)
+    return result
+
+
 if go:
     folder = stage_inputs()
     if folder is not None:
-        with st.status("DuCO-Agent is working…", expanded=True) as box:
-            def on_event(ev: TraceEvent) -> None:
-                if ev.kind != "end":
-                    box.markdown(f"<span style='font-size:0.85rem'>{KIND_ICON[ev.kind]} <b>{ev.node}</b> — "
-                                 f"{ev.message}</span>", unsafe_allow_html=True)
-            try:
-                # One output folder per run, so visitors of a shared deployment never overwrite each other's files.
-                state = run(folder, OUT_ROOT / folder.name, mode=engine, on_event=on_event)
-            except (MissingInputError, LLMUnavailable, OSError, ValueError) as exc:
-                box.update(label=f"Could not run: {exc}", state="error")
-                st.stop()
-            label = {"done": "Done — all goals met", "incomplete": "Finished with unmet goals",
-                     "needs_human_review": "Stopped for human review"}[state.status]
-            box.update(label=label, state="complete" if state.status == "done" else "error", expanded=False)
-        st.session_state["duco_state"] = state
+        # One output folder per run, so visitors of a shared deployment never overwrite each other's files.
+        result = run_agent(folder, OUT_ROOT / folder.name, engine)
+        if result is None:
+            st.stop()
+        st.session_state["duco_state"] = result
+        st.session_state["duco_engine"] = engine
 
 state = st.session_state.get("duco_state")
 if state is None:
@@ -369,9 +379,55 @@ if state is None:
 
 if state.status == "needs_human_review":
     section("02", "Needs a human")
-    st.error("The agent stopped instead of guessing. Please check:")
-    for r in state.review_reasons:
-        st.markdown(f"- {r}")
+    titles = {s["kind"]: s["title"] for s in SLOTS}
+    reasons = "".join(f"<li><b>{titles.get(r.split(':')[0], r.split(':')[0])}</b>: {r.split(': ', 1)[-1]}</li>"
+                      for r in state.review_reasons)
+    st.markdown('<div class="summary"><div class="tag">Why the agent stopped</div><ol>' + reasons + "</ol>"
+                "It stops rather than guess a value that decides who pays and how much. Enter what it could not "
+                "read below, or upload a clearer photo above and run again.</div>", unsafe_allow_html=True)
+    docs_read = state.documents
+    need_est = any(r.startswith("surgeon_estimate: planned procedure date") for r in state.review_reasons)
+    need_inv = any(r.startswith("pt_invoice: service dates") for r in state.review_reasons)
+    if need_est or need_inv:
+        with st.form("review"):
+            st.markdown("**Fill in what the documents show**")
+            corrections: dict[str, dict] = {}
+            if need_est:
+                planned = st.date_input("Planned surgery date (on the surgeon's estimate)", value=None,
+                                        format="DD/MM/YYYY", key="fix-est-date")
+            if need_inv:
+                c1, c2 = st.columns(2)
+                first = c1.date_input("First physiotherapy session (on the invoice)", value=None,
+                                      format="DD/MM/YYYY", key="fix-inv-first")
+                last = c2.date_input("Last physiotherapy session", value=None, format="DD/MM/YYYY",
+                                     key="fix-inv-last")
+            submitted = st.form_submit_button("Continue with these details ↗", type="primary")
+        if submitted:
+            if need_est and planned:
+                corrections["surgeon_estimate"] = {"service_dates": [planned.isoformat()]}
+            if need_inv and first and last and first <= last:
+                corrections["pt_invoice"] = {"service_dates": [first.isoformat(), last.isoformat()]}
+            if len(corrections) < need_est + need_inv:
+                st.error("Please enter every date shown above (the last session cannot be before the first).")
+            else:
+                folder = Path(state.inputs_dir)
+                path = folder / CORRECTIONS_FILE
+                saved = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+                path.write_text(json.dumps({**saved, **corrections}, indent=1), encoding="utf-8")
+                attempt = st.session_state.get("review_round", 0) + 1
+                st.session_state["review_round"] = attempt
+                result = run_agent(folder, OUT_ROOT / f"{folder.name}-review{attempt}",
+                                   st.session_state.get("duco_engine", engine))
+                if result is not None:
+                    st.session_state["duco_state"] = result
+                    st.rerun()
+    with st.expander("What the agent read and tried"):
+        st.dataframe(pd.DataFrame([{"": KIND_ICON[e.kind], "Step": e.node, "Event": e.kind, "Detail": e.message}
+                                   for e in state.trace if e.kind != "end"]), hide_index=True, width="stretch",
+                     height=360)
+        for kind, doc in docs_read.items():
+            st.markdown(f"**{titles.get(kind, kind)}**: read via {doc.source}, confidence {doc.confidence:.2f}"
+                        + "".join(f"\n- {n}" for n in doc.notes))
     st.stop()
 
 # ------------------------------------------------------------------ 02 outcome
@@ -392,13 +448,13 @@ lines = []
 for r in state.results:
     who = r.patient.title()
     sec = f", then <b>{names[r.secondary.plan_id]}</b> pays {inr(r.secondary.paid)}" if r.secondary else ""
-    lines.append(f"<li><b>{who}</b> — {KIND_LABEL[r.kind].split(' (')[0]} ({inr(r.billed)}): "
+    lines.append(f"<li><b>{who}</b>: {KIND_LABEL[r.kind].split(' (')[0]} ({inr(r.billed)}): "
                  f"<b>{names[r.primary.plan_id]}</b> pays first, {inr(r.primary.paid)}{sec}. "
                  f"{who} pays <b>{inr(r.patient_pays)}</b>.</li>")
 steps = []
 for p in state.packets:
     if p.submitted_ref:
-        steps.append(f"<li>{PURPOSE.get(p.purpose, p.purpose)} sent to {p.insurer_name} — reference "
+        steps.append(f"<li>{PURPOSE.get(p.purpose, p.purpose)} sent to {p.insurer_name}, reference "
                      f"<code>{p.submitted_ref}</code>.</li>")
     else:
         steps.append(f"<li>{PURPOSE.get(p.purpose, p.purpose)} to {p.insurer_name} is <b>on hold</b>: "
@@ -433,7 +489,7 @@ with tabs[1]:
         p = by_id.get(pid)
         status = (f'<span class="pill ok">Submitted · {p.submitted_ref}</span>' if p and p.submitted_ref
                   else '<span class="pill hold">Held until primary settles</span>')
-        head = f"{p.insurer_name} — {PURPOSE.get(p.purpose, p.purpose)}" if p else pid
+        head = f"{p.insurer_name}: {PURPOSE.get(p.purpose, p.purpose)}" if p else pid
         with st.expander(head, expanded=pid == "PA-B-SURGERY"):
             st.markdown(f'<span class="pill blue">{p.role if p else ""}</span>{status}<span class="pill">{pid}</span>',
                         unsafe_allow_html=True)
@@ -443,7 +499,7 @@ with tabs[1]:
                 st.markdown(pdf.with_suffix(".md").read_text(encoding="utf-8"))
 
 with tabs[2]:
-    st.markdown("A one-minute briefing a patient can simply listen to — what each of you pays, and what to do next.")
+    st.markdown("A one-minute briefing a patient can simply listen to: what each of you pays, and what to do next.")
     for col, lang, label in zip(st.columns(2, gap="large"), ("en", "hi"), ("English", "हिन्दी · Hindi"), strict=True):
         with col:
             st.markdown(f"<h3 style='font-size:1.6rem'>{label}</h3>", unsafe_allow_html=True)
@@ -451,7 +507,7 @@ with tabs[2]:
             if audio:
                 st.audio(str(audio))
             else:
-                st.caption("No speech engine available — transcript only.")
+                st.caption("No speech engine available, so there is a transcript only.")
             txt = Path(state.out_dir) / f"briefing_{lang}.txt"
             if txt.is_file():
                 st.markdown(f'<div class="transcript">{txt.read_text(encoding="utf-8")}</div>', unsafe_allow_html=True)
@@ -459,13 +515,13 @@ with tabs[2]:
 with tabs[3]:
     st.dataframe(pd.DataFrame([{"Bill": KIND_LABEL[r.kind], "Billed": inr(r.billed),
                                 "Primary": f"Plan {r.primary.plan_id}: {inr(r.primary.paid)}",
-                                "Secondary": f"Plan {r.secondary.plan_id}: {inr(r.secondary.paid)}" if r.secondary else "—",
+                                "Secondary": f"Plan {r.secondary.plan_id}: {inr(r.secondary.paid)}" if r.secondary else "None",
                                 "You pay": inr(r.patient_pays)} for r in state.results]), hide_index=True, width="stretch")
     for col, r in zip(st.columns(len(state.results), gap="large"), state.results, strict=True):
         with col:
             st.markdown(f"<h3 style='font-size:1.5rem'>{KIND_LABEL[r.kind]}</h3>", unsafe_allow_html=True)
             for pay in filter(None, [r.primary, r.secondary]):
-                st.markdown(f"**Plan {pay.plan_id} — {pay.role}**")
+                st.markdown(f"**Plan {pay.plan_id}, {pay.role}**")
                 st.markdown("\n".join(f"{i}. {s}" for i, s in enumerate(pay.steps, 1)))
             st.success(f"Check: {inr(r.primary.paid)} + {inr(r.secondary.paid if r.secondary else 0)} + "
                        f"{inr(r.patient_pays)} = {inr(r.billed)}")
@@ -475,14 +531,14 @@ with tabs[4]:
     c1.markdown(f'<div class="metric"><div class="tag">Denial risk</div><div class="v">{risk0} → '
                 f'<span style="color:var(--blue)">{risk1}</span></div><div class="d">{state.preflight_rounds} audit '
                 f'rounds</div></div>', unsafe_allow_html=True)
-    c2.markdown("**What an insurer would have rejected in the first drafts — and the fix applied**")
+    c2.markdown("**What an insurer would have rejected in the first drafts, and the fix applied**")
     c2.dataframe(pd.DataFrame([{"Severity": f.severity, "Packet": f.packet_id, "Issue": f.message, "Fix": f.fix}
                                for f in state.initial_findings]), hide_index=True, width="stretch")
     st.markdown("**Claim packets**")
     st.dataframe(pd.DataFrame([{"Packet": p.packet_id, "Insurer": p.insurer_name, "Role": p.role,
                                 "Purpose": p.purpose,
-                                "Status": "Submitted" if p.submitted_ref else f"Held — {p.hold_reason or 'not submitted'}",
-                                "Reference": p.submitted_ref or "—",
+                                "Status": "Submitted" if p.submitted_ref else f"Held: {p.hold_reason or 'not submitted'}",
+                                "Reference": p.submitted_ref or "Not yet",
                                 "Revisions": " · ".join(p.revisions)} for p in state.packets]),
                  hide_index=True, width="stretch")
 
@@ -498,18 +554,18 @@ with tabs[5]:
 with tabs[6]:
     inputs = Path(state.inputs_dir)
     for kind, doc in state.documents.items():
-        with st.expander(f"{kind.replace('_', ' ').title()} — read via {doc.source}, confidence {doc.confidence:.2f}",
+        with st.expander(f"{kind.replace('_', ' ').title()}: read via {doc.source}, confidence {doc.confidence:.2f}",
                          expanded=kind == "pt_invoice"):
             left, right = st.columns([1, 2], gap="large")
             src = inputs / DOC_FILES[kind]
             if src.suffix.lower() in {".png", ".jpg", ".jpeg"}:
                 left.image(str(src), width="stretch")
             else:
-                left.markdown("\n".join(f"- {f}" for f in doc.findings) or "—")
+                left.markdown("\n".join(f"- {f}" for f in doc.findings) or "No findings")
             right.json(doc.model_dump(mode="json", exclude={"raw_text"}), expanded=1)
     st.markdown("**Your request**")
     st.info(state.query_text)
 
-st.markdown('<div class="foot">Fictitious people, providers and policies. Decision support only — amounts follow the '
+st.markdown('<div class="foot">Fictitious people, providers and policies. Decision support only. Amounts follow the '
             'mock policy terms. Money maths is deterministic Python; the AI never computes amounts.</div>',
             unsafe_allow_html=True)

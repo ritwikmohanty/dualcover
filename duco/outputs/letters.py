@@ -42,8 +42,8 @@ NAVY = colors.HexColor("#1e3a5f")
 def _font() -> tuple[str, str, str]:
     """Regular font, bold font and rupee prefix for PDFs.
 
-    Standard PDF fonts (and Arial Unicode) predate the ₹ sign (U+20B9), so letters use "Rs." — the usual form in
-    Indian formal correspondence — and render identically on every machine.
+    Standard PDF fonts (and Arial Unicode) predate the ₹ sign (U+20B9), so letters use "Rs." (the usual form in
+    Indian formal correspondence) and render identically on every machine.
     """
     return "Helvetica", "Helvetica-Bold", "Rs. "
 
@@ -97,8 +97,8 @@ def request_paragraph(p: PreauthPacket, sym: str) -> str:
                 "anaesthesia, operating theatre, graft fixation implants and a one-night stay. A cashless "
                 "authorization decision before the admission date would be appreciated.")
     if p.purpose == "retro_auth_pt":
-        return (f"We request retrospective authorization of the physiotherapy course for {who} — in particular "
-                f"sessions 11–{p.sessions}, which exceeded the 10-session pre-authorization threshold — so that the "
+        return (f"We request retrospective authorization of the physiotherapy course for {who}, in particular "
+                f"sessions 11–{p.sessions}, which exceeded the 10-session pre-authorization threshold, so that the "
                 f"claim of <b>{_money(p.amount, sym)}</b> for services ending {p.service_date:%d %B %Y} can be "
                 "processed in full under the policy's outpatient physiotherapy benefit.")
     return (f"Please process this secondary claim for {who} for physiotherapy services ending "
@@ -161,7 +161,7 @@ def render_letter_pdf(p: PreauthPacket, state, path: Path, llm=None, today: date
     rows = [
         ["Patient", patient["name"], "Age / Sex", patient["age_sex"]],
         ["Policy number", p.policy_number, "Member ID", p.member_id],
-        ["Payer role", f"{p.role.title()} payer (Plan {p.plan_id})", "Provider", p.provider or "—"],
+        ["Payer role", f"{p.role.title()} payer (Plan {p.plan_id})", "Provider", p.provider or "Not stated"],
         ["Date of service" if p.purpose != "preauth_surgery" else "Planned date", f"{p.service_date:%d-%m-%Y}",
          "Amount", _money(p.amount, sym)],
     ]
@@ -179,7 +179,7 @@ def render_letter_pdf(p: PreauthPacket, state, path: Path, llm=None, today: date
     code_rows = [["CPT", "Procedure", "Units", "Linked ICD-10", "Amount"]]
     for li in claim.line_items:
         dx = ", ".join(li.icd10) or ", ".join(p.icd10[:1])
-        code_rows.append([li.cpt or "—", CPT_TABLE[li.cpt].descriptor if li.cpt in CPT_TABLE else li.description,
+        code_rows.append([li.cpt or "Not coded", CPT_TABLE[li.cpt].descriptor if li.cpt in CPT_TABLE else li.description,
                           str(li.units), dx, _money(li.amount, sym)])
     codes = Table([[Paragraph(f"<font color='white'><b>{c}</b></font>", st["sub"]) for c in code_rows[0]]]
                   + [[Paragraph(str(c), st["sub"]) for c in r] for r in code_rows[1:]],
@@ -196,7 +196,7 @@ def render_letter_pdf(p: PreauthPacket, state, path: Path, llm=None, today: date
     story += [Paragraph("Request", st["h2"]), Paragraph(request_paragraph(p, sym), st["body"]),
               Paragraph(cob_paragraph(p, state, sym), st["body"]),
               Paragraph("Enclosures", st["h2"]),
-              Paragraph("<br/>".join(f"{i}. {a}" for i, a in enumerate(p.attachments, 1)) or "—", st["body"])]
+              Paragraph("<br/>".join(f"{i}. {a}" for i, a in enumerate(p.attachments, 1)) or "None", st["body"])]
     story.append(KeepTogether([
         Spacer(1, 14),
         Paragraph("Yours faithfully,", st["body"]), Spacer(1, 18),

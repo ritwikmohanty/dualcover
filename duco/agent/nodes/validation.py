@@ -85,7 +85,7 @@ def validate(state: DucoState, runtime: Runtime[RunContext]) -> dict:
               attempt=state.extraction_attempts)
         return {"validation_issues": flat, "extraction_variant": {k: "aggressive" for k in issues},
                 "trace": t.done("re-extract")}
-    t.log("decision", "Still inconsistent after retries — escalating to human review instead of guessing")
+    t.log("decision", "Still inconsistent after retries, so escalating to human review instead of guessing")
     return {"validation_issues": flat, "status": "needs_human_review", "review_reasons": flat,
             "trace": t.done("escalate")}
 

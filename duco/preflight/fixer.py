@@ -92,7 +92,7 @@ def fix(packets: list[PreauthPacket], findings: list[Finding], *, claims, result
             p.hold_reason = (f"Awaiting Plan {r.primary.plan_id} settlement (expected {inr(r.primary.paid)}); "
                              f"enclose its explanation of benefits, then submit")
             p.attachments = list(dict.fromkeys([*p.attachments,
-                                                f"Plan {r.primary.plan_id} explanation of benefits — to be enclosed "
+                                                f"Plan {r.primary.plan_id} explanation of benefits, to be enclosed "
                                                 "on receipt", "Clinic tax invoice ACPR/2026/1187"]))
         elif f.code == "DX_PROCEDURE_MISMATCH":
             p.icd10 = list(dict.fromkeys([*p.icd10, *by_claim[p.claim_id].icd10]))

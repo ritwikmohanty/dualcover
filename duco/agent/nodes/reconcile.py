@@ -59,7 +59,7 @@ def reconcile(state: DucoState, runtime: Runtime[RunContext]) -> dict:
                 "trace": t.done("every rupee reconciles ✓")}
     for i in issues:
         t.log("warning", i)
-    t.log("decision", "Figures do not reconcile — escalating rather than reporting numbers that may be wrong")
+    t.log("decision", "Figures do not reconcile, so escalating rather than reporting numbers that may be wrong")
     return {"reconciled": False, "reconcile_issues": issues, "reconcile_attempts": state.reconcile_attempts + 1,
             "status": "needs_human_review", "review_reasons": issues, "trace": t.done("escalate")}
 

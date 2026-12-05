@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build DuCO-Agent — a LangGraph agent that ingests 4 multi-modal mock inputs, coordinates benefits across two mock insurers, computes exact INR payouts, red-teams the claim packets, and emits letters, a Sankey cost flow, bilingual audio and an HTML report.
+**Goal:** Build DuCO-Agent, a LangGraph agent that ingests 4 multi-modal mock inputs, coordinates benefits across two mock insurers, computes exact INR payouts, red-teams the claim packets, and emits letters, a Sankey cost flow, bilingual audio and an HTML report.
 
 **Architecture:** Deterministic core (pydantic models, Decimal COB engine, FastAPI mock insurers) wrapped by a LangGraph state machine whose nodes call tools (OCR/Gemini vision, code lookup, insurer client, calculator, renderers) and loop through validators. Gemini is optional; every LLM call has an offline path.
 
@@ -34,10 +34,10 @@
 **Files:** Create `pyproject.toml`, `Makefile`, `.gitignore`, `.env.example`, `README.md` (stub), `CONTRIBUTING.md`, `scripts/hooks/pre-push`, `scripts/install-hooks.sh`, `duco/__init__.py`, `tests/__init__.py`; add spec + this plan.
 
 - [ ] Create `.venv` with `python3.12 -m venv .venv`; install `-e .[dev]`; `pytest -q` → "no tests ran" (exit 5 acceptable).
-- [ ] `scripts/hooks/pre-push` rejects any push whose remote ref is `refs/heads/main` (exit 1, message "Direct pushes to main are blocked — open a PR"). `install-hooks.sh` sets `git config core.hooksPath scripts/hooks`. Verify: `echo "refs/heads/x 0 refs/heads/main 0" | scripts/hooks/pre-push origin url; echo $?` → `1`.
+- [ ] `scripts/hooks/pre-push` rejects any push whose remote ref is `refs/heads/main` (exit 1, message "Direct pushes to main are blocked, open a PR"). `install-hooks.sh` sets `git config core.hooksPath scripts/hooks`. Verify: `echo "refs/heads/x 0 refs/heads/main 0" | scripts/hooks/pre-push origin url; echo $?` → `1`.
 - [ ] Commit `chore: initialize repository with tooling and design docs`.
 
-### Task 1: Mock multi-modal inputs — `feature/mock-inputs`
+### Task 1: Mock multi-modal inputs, `feature/mock-inputs`
 
 **Files:** Create `scripts/generate_inputs.py`, `inputs/{priya_pt_invoice.png,aarav_mri_report.pdf,surgeon_estimate.jpg,user_query.txt}`, `tests/test_inputs.py`.
 
@@ -47,7 +47,7 @@
 - [ ] Implement, run `python scripts/generate_inputs.py`, tests pass, eyeball images.
 - [ ] Commits: `feat(inputs): add mock input generator`, `chore(inputs): add generated mock input files`, `test(inputs): verify mock inputs`.
 
-### Task 2: Domain models + mock insurer APIs — `feature/mock-insurer-apis`
+### Task 2: Domain models + mock insurer APIs, `feature/mock-insurer-apis`
 
 **Files:** Create `duco/models.py`, `duco/mock_insurers/{__init__,data,app}.py`, `duco/insurers/client.py`, `tests/test_mock_insurers.py`.
 
@@ -60,13 +60,13 @@
 - [ ] Implement; tests pass.
 - [ ] Commits: `feat(models): add domain models`, `feat(mock-insurers): add FastAPI mock insurer service with fault injection`, `feat(insurers): add retrying insurer client`, `test(...)`.
 
-### Task 3: COB engine — `feature/cob-logic`
+### Task 3: COB engine, `feature/cob-logic`
 
 **Files:** Create `duco/cob/{__init__,primacy,adjudicator}.py`, `tests/test_cob_golden.py`, `tests/test_cob_properties.py`, `docs/COB_RULES.md`.
 
 **Interfaces (Produces):**
 - `determine_order(patient: str, enrollments: list[Enrollment]) -> CobOrder(primary: str, secondary: str|None, rule: str, citation: str)`; rule text cites NAIC non-dependent/dependent rule.
-- `normal_benefit(claim, policy, acc: MemberAccumulator, floater_used: Decimal, deductible_credit: Decimal) -> PlanPayment(plan_id, role, allowed, deductible_applied, coinsurance, cost_share, normal_benefit, paid, steps: list[str])` — algorithm spec §9 steps 1–5 (sub-limit only for `outpatient_pt`).
+- `normal_benefit(claim, policy, acc: MemberAccumulator, floater_used: Decimal, deductible_credit: Decimal) -> PlanPayment(plan_id, role, allowed, deductible_applied, coinsurance, cost_share, normal_benefit, paid, steps: list[str])`, algorithm spec §9 steps 1–5 (sub-limit only for `outpatient_pt`).
 - `adjudicate_claim(claim, order, policies: dict[str,PlanPolicy], ledger: Ledger) -> ClaimResult(claim_id, patient, billed, primary: PlanPayment, secondary: PlanPayment|None, patient_pays, citation)`; deductible credit for secondary = `ledger[(primary_plan, member)].deductible_met` after primary posts; posts deductible/oop/floater to ledger for both plans.
 - `adjudicate_all(claims, enrollments, policies, ledger) -> list[ClaimResult]` (sorted by service_date); `no_coordination_baseline(claims, enrollments, policies, ledger) -> Decimal`.
 
@@ -75,22 +75,22 @@
 - [ ] Implement; all pass. Write `docs/COB_RULES.md` with the formulas and the worked example.
 - [ ] Commits: `feat(cob): add primacy determination`, `feat(cob): add adjudicator with deductible credit and caps`, `test(cob): lock golden numbers and invariants`, `docs(cob): document COB rules`.
 
-### Task 4: Multi-modal intake — `feature/intake-agent`
+### Task 4: Multi-modal intake, `feature/intake-agent`
 
 **Files:** Create `duco/llm/gemini.py`, `duco/extract/{__init__,preprocess,image_ocr,pdf_reader,transcript,gemini_vision,parsers}.py`, `duco/coding/{__init__,lookup}.py`, `tests/test_extract.py`, `tests/test_coding.py`.
 
 **Interfaces (Produces):**
 - `GeminiClient.from_env() -> GeminiClient|None`; `.generate_json(prompt: str, schema: type[BaseModel], images: list[Path] = []) -> BaseModel`; `.generate_text(prompt) -> str`; `.tts(text, lang) -> bytes|None`. Raises `LLMUnavailable` on any failure.
 - `preprocess(img_path, variant: Literal["standard","aggressive"]) -> np.ndarray` (grayscale, deskew, denoise, adaptive threshold; aggressive adds morphology + upscale 2×).
-- `extract_document(path: Path, kind, llm: GeminiClient|None, variant="standard") -> ClinicalDocument` — Gemini first if available, fallback OCR/pdfplumber, `source` set accordingly.
-- `parse_query(text) -> QueryIntent(goals: list[str], insurers: list[str], patients: list[str])` — keyword offline, Gemini online. Goals: `primacy_surgery`, `primacy_pt`, `oop_estimate`, `preauth_letters`.
-- `resolve_codes(doc: ClinicalDocument, llm) -> ClinicalDocument` — curated table (spec §7) by fuzzy match on description/findings (rapidfuzz ≥ 85), LLM fallback for unknowns, unknown stays `None` and is reported.
+- `extract_document(path: Path, kind, llm: GeminiClient|None, variant="standard") -> ClinicalDocument`, Gemini first if available, fallback OCR/pdfplumber, `source` set accordingly.
+- `parse_query(text) -> QueryIntent(goals: list[str], insurers: list[str], patients: list[str])`, keyword offline, Gemini online. Goals: `primacy_surgery`, `primacy_pt`, `oop_estimate`, `preauth_letters`.
+- `resolve_codes(doc: ClinicalDocument, llm) -> ClinicalDocument`, curated table (spec §7) by fuzzy match on description/findings (rapidfuzz ≥ 85), LLM fallback for unknowns, unknown stays `None` and is reported.
 
 - [ ] Tests (offline, using generated inputs): `test_invoice_ocr_total_30000_lines_3000_27000_sessions_12`; `test_mri_findings_acl_meniscus_right`; `test_estimate_codes_29888_350000_29881_100000`; `test_query_goals_all_four`; `test_codes_pt_97161_97110_m5450`; `test_codes_knee_s83511a_s83241a`; `test_gemini_failure_falls_back` (fake client raising `LLMUnavailable` → `source=="ocr"`).
 - [ ] Implement; tests pass.
 - [ ] Commits: `feat(llm): add Gemini client wrapper`, `feat(extract): add OCR/PDF/transcript extractors`, `feat(coding): add CPT/ICD-10 resolver`, `test(extract): ...`.
 
-### Task 5: Agent graph + CLI — `feature/agent-graph`
+### Task 5: Agent graph + CLI, `feature/agent-graph`
 
 **Files:** Create `duco/agent/{__init__,state,graph,trace}.py`, `duco/agent/nodes/{planner,extraction,validation,coverage,cob,reconcile,goal_check}.py`, `duco/cli.py`, `tests/test_graph.py`.
 
@@ -98,7 +98,7 @@
 - `DucoState` (pydantic): `inputs_dir, mode, intent, documents: dict[str,ClinicalDocument], claims, validation_issues: list[str], extraction_attempts: dict[str,int], enrollments, policies, order: dict[claim_id,CobOrder], results: list[ClaimResult], baseline: Decimal, reconciled: bool, preflight: list[Finding], packets: list[PreauthPacket], outputs: dict[str,Path], status: Literal["running","done","needs_human_review"], trace: list[TraceEvent]`.
 - `TraceEvent(node, kind: Literal["start","tool","decision","retry","fallback","loop","end"], message, ms, data: dict)`.
 - `build_graph() -> CompiledGraph`; `run(inputs_dir: Path, mode: str, out_dir: Path, on_event=None) -> DucoState`.
-- Edges: planner → extraction → validation —(issues & attempts<2)→ extraction (variant aggressive) | (issues & attempts≥2)→ goal_check(needs_human_review) | ok → coverage → cob → reconcile —(fail & <2)→ cob | ok → preflight (Task 6, stub passthrough here) → outputs (Task 7, stub) → goal_check → END.
+- Edges: planner → extraction → validation , (issues & attempts<2)→ extraction (variant aggressive) | (issues & attempts≥2)→ goal_check(needs_human_review) | ok → coverage → cob → reconcile , (fail & <2)→ cob | ok → preflight (Task 6, stub passthrough here) → outputs (Task 7, stub) → goal_check → END.
 - Validation checks: line sum == total (±0); every CPT has an ICD-10; MRI laterality == estimate laterality (right); claims built: PT (priya, 2026-11-20, 12 sessions), surgery (aarav, 2026-12-18).
 - CLI: `duco run --inputs inputs --out outputs --mode auto` prints Rich trace + summary; exit 2 with message for missing inputs.
 
@@ -106,7 +106,7 @@
 - [ ] Implement; tests pass.
 - [ ] Commits: `feat(agent): add state and trace`, `feat(agent): add nodes`, `feat(agent): wire LangGraph with validation loops`, `feat(cli): add duco run`, `test(agent): ...`.
 
-### Task 6: Denial pre-flight — `feature/denial-preflight`
+### Task 6: Denial pre-flight, `feature/denial-preflight`
 
 **Files:** Create `duco/preflight/{__init__,rules,fixer,packet}.py`, modify `duco/agent/graph.py` (replace stub), `tests/test_preflight.py`.
 
@@ -119,7 +119,7 @@
 - [ ] Tests: `test_initial_packets_flagged` (finds PT_SESSION_LIMIT, MISSING_COB_DISCLOSURE, MISSING_PRIMARY_EOB, MISSING_MEDICAL_NECESSITY); `test_fixer_clears_findings` (score → 0, 4 packets, retro_auth_pt present); `test_graph_preflight_loop_in_trace`.
 - [ ] Implement; tests pass. Commits: `feat(preflight): add packet builder and audit rules`, `feat(preflight): add fixer and risk scoring`, `feat(agent): wire pre-flight loop`, `test(preflight): ...`.
 
-### Task 7: Multi-modal outputs — `feature/multi-modal-outputs`
+### Task 7: Multi-modal outputs, `feature/multi-modal-outputs`
 
 **Files:** Create `duco/outputs/{__init__,breakdown,letters,sankey,audio,report}.py`, `duco/outputs/templates/{letter.md.j2,report.html.j2,briefing_en.txt.j2,briefing_hi.txt.j2}`, modify output node in graph, `tests/test_outputs.py`.
 
@@ -129,13 +129,13 @@
 - [ ] Tests: `test_letters_contain_codes_and_cob` (each PDF text via pdfplumber contains its CPTs/ICDs, insurer name, "Coordination of Benefits"); `test_sankey_values_sum_to_billed`; `test_audio_transcripts_written_and_short`; `test_report_contains_family_total_5800`.
 - [ ] Implement; tests pass; open report in browser and inspect. Commits: `feat(outputs): ...` per renderer, `test(outputs): ...`.
 
-### Task 8: Streamlit UI — `feature/streamlit-ui`
+### Task 8: Streamlit UI, `feature/streamlit-ui`
 
 **Files:** Create `app/streamlit_app.py`, `.streamlit/config.toml`, `tests/test_ui_smoke.py`.
 - Tabs: Inputs (thumbnails + extracted fields), Agent Trace (timeline, retries/fallbacks/loops highlighted), Breakdown, Cost Flow, Pre-flight (before→after risk), Letters (preview + download), Audio (players + transcripts). Sidebar: mode, Gemini key status, Run button; streams trace via `on_event`.
 - [ ] Test: `test_app_runs` with `streamlit.testing.v1.AppTest` (no exception, clicking Run sets status done). Verify visually with `make ui` in the browser pane. Commit `feat(ui): add Streamlit dashboard`.
 
-### Task 9: Docs — `docs/readme-and-architecture`
+### Task 9: Docs, `docs/readme-and-architecture`
 
 **Files:** Rewrite `README.md` (what, quickstart, offline/online, results table, screenshots, git workflow), create `docs/ARCHITECTURE.md` (graph diagram in Mermaid, node table, loops, fallbacks).
 - [ ] Verify: fresh `make setup && make test && make demo` passes; commit `docs: add README and architecture guide`.

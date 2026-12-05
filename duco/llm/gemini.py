@@ -1,6 +1,6 @@
 """Thin, failure-tolerant wrapper around the Google Gen AI SDK (Gemini).
 
-Every public method either returns a value or raises ``LLMUnavailable`` — callers catch that one
+Every public method either returns a value or raises ``LLMUnavailable``; callers catch that one
 exception and fall back to their offline path, recording a ``fallback`` event in the agent trace.
 
 Each request has a timeout (``GEMINI_TIMEOUT_S``, default 45 s). An overloaded (5xx) or rate-limited (429) model is
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import time
 import wave
 from pathlib import Path
@@ -28,6 +29,11 @@ API_VERSION = "v1beta"  # the SDK's default (v1) rejects speechConfig, so Gemini
 UNAVAILABLE_CODES = {429, 500, 502, 503, 504}
 RETRY_DELAYS_S = (1.0, 3.0)  # waits before the 2nd and 3rd attempt after an overload or rate-limit response
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf"}
+
+
+def plain_dashes(text: str) -> str:
+    """House style: no em dashes in anything the app shows or sends; a clause break becomes a comma."""
+    return re.sub(r"\s*\u2014\s*", ", ", text)
 
 
 class LLMUnavailable(RuntimeError):
@@ -124,7 +130,7 @@ class GeminiClient:
                 model=self.model, contents=self._parts(prompt, files or []),
                 config=types.GenerateContentConfig(temperature=temperature),
             )
-            text = (resp.text or "").strip()
+            text = plain_dashes((resp.text or "").strip())
             if not text:
                 raise ValueError("empty response")
             return text
@@ -145,7 +151,7 @@ class GeminiClient:
                           "timestamps or commentary."],
                 config=types.GenerateContentConfig(temperature=0),
             )
-            text = (resp.text or "").strip()
+            text = plain_dashes((resp.text or "").strip())
             if not text:
                 raise ValueError("empty transcript")
             return text
