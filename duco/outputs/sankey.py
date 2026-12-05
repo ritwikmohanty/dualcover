@@ -89,5 +89,6 @@ def render_sankey(state, out: Path) -> dict[str, Path | str]:
         fig.write_image(png, width=1200, height=520, scale=2)
         result["png"] = png
     except Exception as exc:  # kaleido/Chrome not available — HTML remains the primary artefact
-        result["png_error"] = str(exc)[:200]
+        first = next((line.strip() for line in str(exc).splitlines() if line.strip()), type(exc).__name__)
+        result["png_error"] = first[:160]
     return result

@@ -44,7 +44,7 @@ def outputs_node(state: DucoState, runtime: Runtime[RunContext]) -> dict:
     if "png" in sk:
         outputs["cost_flow_png"] = str(sk["png"])
     else:
-        t.log("warning", f"Sankey PNG export skipped: {sk.get('png_error')}")
+        t.log("warning", f"Static PNG of the cost flow skipped ({sk.get('png_error')}); the interactive chart is unaffected")
     t.log("tool", "Cost-flow Sankey → cost_flow.html")
 
     audio = render_audio(state, out, llm=llm, engines=_engines(state.mode))

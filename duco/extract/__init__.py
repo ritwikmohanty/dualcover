@@ -7,7 +7,7 @@ from pathlib import Path
 from duco.extract.gemini_vision import gemini_extract
 from duco.extract.image_ocr import ocr_image
 from duco.extract.parsers import parse_estimate_text, parse_invoice_text, parse_mri_text
-from duco.extract.pdf_reader import pdf_text
+from duco.extract.pdf_reader import read_pdf
 from duco.extract.preprocess import Variant
 from duco.extract.transcript import parse_query
 from duco.llm.gemini import LLMUnavailable
@@ -21,7 +21,12 @@ def extract_document(path: Path, kind: DocKind, llm=None, variant: Variant = "st
     if not path.exists():
         raise FileNotFoundError(f"Input file not found: {path}")
     if kind == "mri_report":
-        return parse_mri_text(pdf_text(path))
+        text, how = read_pdf(path)
+        doc = parse_mri_text(text)
+        if how == "ocr":
+            doc.source = "ocr"
+            doc.notes.insert(0, "Scanned report with no text layer: read with OCR")
+        return doc
 
     fallback_note = None
     if llm is not None and variant == "standard":

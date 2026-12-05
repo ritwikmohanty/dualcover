@@ -8,18 +8,29 @@ from __future__ import annotations
 import io
 import os
 import shutil
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
-from PIL import Image
 
 from duco.agent import MissingInputError, run
 from duco.agent.state import DOC_FILES, QUERY_FILE
 from duco.agent.trace import TraceEvent
-from duco.llm.gemini import LLMUnavailable
+from duco.extract.transcript import parse_query_rules
+from duco.intake import (
+    ACCEPTED,
+    AUDIO_MIME,
+    GOAL_LABELS,
+    UploadCheck,
+    check_upload,
+    decode_text,
+    request_with_goals,
+    save_upload,
+)
+from duco.llm.gemini import GeminiClient, LLMUnavailable
 from duco.models import inr
 from duco.outputs import build_figure
 from duco.outputs.breakdown import KIND_LABEL
@@ -34,16 +45,17 @@ KIND_ICON = {"start": "▸", "tool": "·", "decision": "✓", "retry": "↻", "f
 PURPOSE = {"preauth_surgery": "Pre-authorization · knee surgery", "retro_auth_pt": "Retrospective authorization · PT",
            "secondary_claim_pt": "Secondary claim · physiotherapy"}
 
-# What the agent can read — shown to the user and used to configure each upload slot.
+# The three documents the agent reads. Every slot takes photos, scans and PDFs (see duco.intake).
 SLOTS = [
-    {"kind": "pt_invoice", "n": "01", "title": "Physiotherapy invoice", "types": ["png", "jpg", "jpeg", "webp"],
-     "fmt": "PNG", "accepts": "Image · PNG, JPG, WEBP",
-     "hint": "Scanned or photographed. Creased paper, missing codes and handwritten notes are fine."},
-    {"kind": "mri_report", "n": "02", "title": "MRI / radiology report", "types": ["pdf"], "fmt": "PDF",
-     "accepts": "PDF with a text layer", "hint": "Findings and impression are coded to ICD-10 automatically."},
-    {"kind": "surgeon_estimate", "n": "03", "title": "Surgeon's cost estimate", "types": ["png", "jpg", "jpeg", "webp"],
-     "fmt": "JPEG", "accepts": "Image · PNG, JPG, WEBP", "hint": "A phone photo is enough. CPT codes and amounts are read off."},
+    {"kind": "pt_invoice", "n": "01", "title": "Physiotherapy invoice", "accepts": "Photo, scan or PDF",
+     "hint": "Creased paper, missing codes and handwritten notes are fine."},
+    {"kind": "mri_report", "n": "02", "title": "MRI / radiology report", "accepts": "PDF, scanned PDF or photo",
+     "hint": "Findings are coded to ICD-10. Scans and photos are read with OCR."},
+    {"kind": "surgeon_estimate", "n": "03", "title": "Surgeon's cost estimate", "accepts": "Photo, scan or PDF",
+     "hint": "A phone photo is enough. CPT codes and amounts are read off."},
 ]
+FORMATS = "PNG, JPG, HEIC, WEBP, TIFF, BMP or PDF · up to 25 MB"
+STATUS_PILL = {"ready": ("ok", "Ready"), "warn": ("hold", "Check"), "error": ("err", "Can't use")}
 
 st.set_page_config(page_title="DuCO-Agent — coordination of benefits", page_icon="✳", layout="wide",
                    initial_sidebar_state="collapsed")
@@ -92,6 +104,19 @@ h1, h2, h3, h1 *, h2 *, h3 *, .serif { font-family: 'Instrument Serif', Georgia,
 .pill.ok { color:#166534; border-color:#bbe5c8; background:#f0fbf3; }
 .pill.hold { color:#92400e; border-color:#f3d9a4; background:#fff8eb; }
 .pill.blue { color:var(--blue-ink); border-color:#c9d6f6; background:#f2f5fd; }
+.pill.err { color:#991b1b; border-color:#f5c2c2; background:#fdf2f2; }
+.check { font-size:0.86rem; color:var(--muted); margin:-0.2rem 0 0.5rem; }
+.check .pill { margin-bottom:0.2rem; }
+.problem { font-size:0.84rem; color:#92400e; background:#fff8eb; border:1px solid #f3d9a4; padding:0.45rem 0.6rem;
+  margin:0 0 0.5rem; }
+.problem.err { color:#991b1b; background:#fdf2f2; border-color:#f5c2c2; }
+.understood { font-size:0.88rem; color:var(--muted); margin:0.2rem 0 0.4rem; }
+.understood b { color:var(--ink); font-weight:500; }
+.ready { background:var(--paper); border:1px solid var(--rule); padding:0.9rem 1.1rem; margin:1.2rem 0 0.8rem; }
+.ready .row { display:flex; gap:0.7rem; font-size:0.9rem; padding:0.18rem 0; color:var(--ink); }
+.ready .row .mark { width:1.1rem; font-family:'JetBrains Mono',monospace !important; }
+.ready .row .mark.ok { color:#166534; } .ready .row .mark.warn { color:#b45309; } .ready .row .mark.no { color:#b91c1c; }
+.ready .row .note { color:var(--muted); }
 .transcript { font-size:1.08rem; line-height:1.7; color:var(--ink); background:var(--paper); border:1px solid var(--rule);
   padding:1.1rem 1.3rem; }
 div.stButton > button[kind="primary"], div.stDownloadButton > button[kind="primary"] { background: var(--blue);
@@ -129,6 +154,38 @@ works out which plan pays first and exactly what you owe — then writes the pre
 </div>""", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ 01 inputs
+@st.cache_data(max_entries=48, show_spinner=False)
+def inspect(kind: str, name: str, data: bytes) -> UploadCheck:
+    return check_upload(kind, name, data)
+
+
+@st.cache_data(show_spinner=False)
+def sample_zip() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name in [*DOC_FILES.values(), QUERY_FILE]:
+            zf.write(SAMPLE / name, name)
+    return buf.getvalue()
+
+
+def sample_entry(kind: str) -> dict:
+    path = SAMPLE / DOC_FILES[kind]
+    return {"name": path.name, "data": path.read_bytes(), "sample": True}
+
+
+def show_check(entry: dict) -> None:
+    check: UploadCheck = entry["check"]
+    css, word = STATUS_PILL[check.level]
+    origin = "Sample · " if entry["sample"] else ""
+    st.markdown(f'<div class="check"><span class="pill {css}">{word}</span> {origin}{check.summary}<br>'
+                f'<span class="mono" style="font-size:0.75rem">{entry["name"]}</span></div>', unsafe_allow_html=True)
+    for problem in check.problems:
+        st.markdown(f'<div class="problem{" err" if check.level == "error" else ""}">{problem}</div>',
+                    unsafe_allow_html=True)
+    if check.preview is not None:
+        st.image(check.preview, width="stretch")
+
+
 section("01", "Your documents")
 source = st.segmented_control("Documents", ["Use the sample case", "Upload my own"], default="Use the sample case",
                               key="source", label_visibility="collapsed") or "Use the sample case"
@@ -136,56 +193,125 @@ use_sample = source == "Use the sample case"
 if use_sample:
     st.caption("Sample case: Priya and Aarav Sen — a crumpled physiotherapy invoice, an MRI report PDF, a phone photo "
                "of the surgeon's estimate and their written request.")
+else:
+    n1, n2 = st.columns([3, 1], gap="medium")
+    n1.caption("The two mock insurers hold the Sen family's policies, so upload Priya's or Aarav's documents — a phone "
+               f"photo, a scan or a PDF ({FORMATS}). Each file is checked as soon as it is added. A card left empty can "
+               "use the sample file instead.")
+    n2.download_button("Sample files (.zip) ↓", sample_zip(), file_name="duco_sample_inputs.zip", key="dl-samples",
+                       width="stretch", help="The four sample inputs, to try the upload path end to end.")
 
-uploads: dict[str, object] = {}
-cols = st.columns(3, gap="medium")
-for col, slot in zip(cols, SLOTS, strict=True):
+docs: dict[str, dict | None] = {}
+for col, slot in zip(st.columns(3, gap="medium"), SLOTS, strict=True):
+    kind = slot["kind"]
     with col:
         st.markdown(f'<div class="card"><div class="label">{slot["n"]} · {slot["accepts"]}</div>'
                     f'<div class="title">{slot["title"]}</div><div class="hint">{slot["hint"]}</div></div>',
                     unsafe_allow_html=True)
+        entry = None
         if use_sample:
-            sample = SAMPLE / DOC_FILES[slot["kind"]]
-            if slot["kind"] == "mri_report":
-                st.markdown(f"📄 `{sample.name}` · {sample.stat().st_size // 1024} KB · 6 findings, right knee")
-            else:
-                st.image(str(sample), width="stretch")
+            entry = sample_entry(kind)
         else:
-            uploads[slot["kind"]] = st.file_uploader(slot["title"], type=slot["types"], key=f"up-{slot['kind']}",
-                                                     label_visibility="collapsed")
+            up = st.file_uploader(slot["title"], type=ACCEPTED[kind], key=f"up-{kind}", label_visibility="collapsed",
+                                  help=FORMATS)
+            if up is not None:
+                entry = {"name": up.name, "data": up.getvalue(), "sample": False}
+            elif st.checkbox("Use the sample file instead", key=f"fill-{kind}"):
+                entry = sample_entry(kind)
+        if entry is not None:
+            entry["check"] = inspect(kind, entry["name"], entry["data"])
+            show_check(entry)
+        docs[kind] = entry
 
-st.markdown('<div class="card" style="margin-top:1rem"><div class="label">04 · Text — type it, or upload a .txt '
-            'transcript</div><div class="title">What do you need help with?</div><div class="hint">Plain language is '
-            'fine. Say who is being treated and what you want: who pays first, what you owe, letters.</div></div>',
+st.markdown('<div class="card" style="margin-top:1rem"><div class="label">04 · Text, voice note or transcript</div>'
+            '<div class="title">What do you need help with?</div><div class="hint">Plain language is fine. Say who is '
+            'being treated and what you want — or just tick what the answer must cover.</div></div>',
             unsafe_allow_html=True)
-default_query = (SAMPLE / QUERY_FILE).read_text(encoding="utf-8") if use_sample else ""
-q1, q2 = st.columns([3, 1], gap="medium")
-with q2:
-    query_file = st.file_uploader("Transcript (.txt)", type=["txt"], key="up-query")
-with q1:
-    if query_file is not None:
-        default_query = query_file.getvalue().decode("utf-8", errors="replace")
-    query = st.text_area("Your request", value=default_query, height=130, key=f"query-{source}-{bool(query_file)}",
-                         placeholder="e.g. I need knee surgery and my wife has physiotherapy bills. We each have an "
-                                     "employer plan and are dependents on each other's plan. Who pays first and what "
-                                     "do we owe?", label_visibility="collapsed")
+if st.session_state.get("query_for") != source:  # switching between the sample and your own documents resets the text
+    st.session_state["query_text"] = (SAMPLE / QUERY_FILE).read_text(encoding="utf-8").strip() if use_sample else ""
+    st.session_state["query_for"] = source
+how = st.segmented_control("Request input", ["Type it", "Voice note", "Transcript file"], default="Type it",
+                           key="query_how", label_visibility="collapsed") or "Type it"
+if how == "Voice note":
+    if not has_key():
+        st.info("Voice notes are transcribed by Gemini, and no Gemini key is set on this server. Type the request or "
+                "upload a .txt transcript instead.")
+    else:
+        v1, v2 = st.columns(2, gap="medium")
+        recorded = v1.audio_input("Record a voice note", key="voice-rec")
+        uploaded = v2.file_uploader("…or upload one", type=list(AUDIO_MIME), key="voice-file",
+                                    help="WAV, MP3, M4A, OGG, WEBM, AAC or FLAC")
+        clip = uploaded or recorded
+        if st.button("Transcribe into my request", key="transcribe", disabled=clip is None):
+            mime = AUDIO_MIME.get(Path(getattr(clip, "name", "")).suffix.lower().lstrip("."), clip.type or "audio/wav")
+            try:
+                with st.spinner("Transcribing the voice note…"):
+                    st.session_state["query_text"] = GeminiClient.from_env("online").transcribe(clip.getvalue(), mime)
+                st.toast("Transcribed. Check the text below and correct anything misheard.")
+            except LLMUnavailable as exc:
+                st.error(f"Could not transcribe the voice note: {exc}")
+elif how == "Transcript file":
+    tf = st.file_uploader("Transcript (.txt)", type=["txt"], key="up-query", label_visibility="collapsed",
+                          help="Plain text in any common encoding (UTF-8, UTF-16, Windows-1252).")
+    if tf is not None and st.session_state.get("query_file_id") != tf.file_id:
+        st.session_state["query_text"] = decode_text(tf.getvalue())
+        st.session_state["query_file_id"] = tf.file_id
+query = st.text_area("Your request", key="query_text", height=130, label_visibility="collapsed",
+                     placeholder="e.g. I need knee surgery and my wife has physiotherapy bills. We each have an employer "
+                                 "plan and are dependents on each other's plan. Who pays first and what do we owe?")
+goals = st.pills("The answer must cover", list(GOAL_LABELS), format_func=GOAL_LABELS.get, selection_mode="multi",
+                 default=list(GOAL_LABELS), key="goals") or []
+final_query = request_with_goals(query, goals)
+if final_query:
+    intent = parse_query_rules(final_query)
+    asks = {"primacy_surgery": "who pays first for the surgery", "primacy_pt": "who pays first for the physiotherapy",
+            "oop_estimate": "what you will pay", "preauth_letters": "pre-authorization letters"}
+    st.markdown('<div class="understood">DuCO-Agent will work out: <b>'
+                + ("</b> · <b>".join(asks[g] for g in intent.goals) or "—") + "</b>"
+                + (f" &nbsp;|&nbsp; for <b>{', '.join(p.title() for p in intent.patients)}</b>" if intent.patients else "")
+                + "</div>", unsafe_allow_html=True)
 
 with st.expander("What DuCO-Agent can read"):
-    st.markdown("""
+    st.markdown(f"""
 | Input | Formats | What is extracted |
 |---|---|---|
-| Bills and invoices | PNG, JPG, WEBP images — scans or phone photos | Patient, provider, dates, line items, units, amounts; CPT codes inferred when missing; handwritten notes |
-| Clinical reports | PDF with a text layer | Findings, impression, laterality → ICD-10 codes |
-| Cost estimates | PNG, JPG, WEBP images | CPT codes, amounts, planned date, surgeon |
-| Your request | Typed text or a `.txt` transcript | Goals: who pays first, out-of-pocket, which letters to write |
+| Bills and invoices | Phone photos or scans ({", ".join(e.upper() for e in ACCEPTED["pt_invoice"] if e != "pdf")}) or a PDF | Patient, provider, dates, line items, units, amounts; CPT codes inferred when missing; handwritten notes |
+| Clinical reports | PDF with a text layer, a scanned PDF, or a photo of the report | Findings, impression, laterality, exam date → ICD-10 codes |
+| Cost estimates | Photo, scan or PDF | CPT codes, amounts, planned date, surgeon |
+| Your request | Typed text, a `.txt` transcript, or a voice note (recorded or uploaded) | Goals: who pays first, out-of-pocket, which letters to write |
 | Insurance cover | Fetched live from both insurers' APIs | Enrolment role, deductible, coinsurance, caps, family floater, year-to-date usage |
 
+Phone photos are turned upright, very large images are scaled down, and a multi-page PDF bill is read from page 1.
 With a Gemini key, images are read by Gemini vision; without one, OpenCV cleans the image and Tesseract OCR reads it.
 Low-confidence reads are retried with stronger cleanup, and anything still unclear stops for human review.""")
 
+# Readiness: everything the run needs, checked before the button is enabled.
+rows, blockers = [], []
+for slot in SLOTS:
+    entry = docs[slot["kind"]]
+    if entry is None:
+        rows.append(("no", "✗", slot["title"], "missing — upload a file or tick “Use the sample file instead”"))
+        blockers.append(slot["title"])
+    elif entry["check"].level == "error":
+        rows.append(("no", "✗", slot["title"], entry["check"].problems[0]))
+        blockers.append(slot["title"])
+    else:
+        mark = ("warn", "!") if entry["check"].level == "warn" else ("ok", "✓")
+        rows.append((*mark, slot["title"], ("sample · " if entry["sample"] else "") + entry["check"].summary))
+if final_query:
+    rows.append(("ok", "✓", "Your request", f"{len(final_query.split())} words"))
+else:
+    rows.append(("no", "✗", "Your request", "type, record or upload what you need — or tick at least one goal"))
+    blockers.append("your request")
+st.markdown('<div class="ready"><div class="tag" style="margin-bottom:0.4rem">Ready to run</div>'
+            + "".join(f'<div class="row"><span class="mark {c}">{m}</span><span>{t}</span>'
+                      f'<span class="note">— {n}</span></div>' for c, m, t, n in rows) + "</div>",
+            unsafe_allow_html=True)
+
 e1, e2, e3 = st.columns([1.2, 1.6, 1.2], gap="medium")
 with e1:
-    engine = st.selectbox("AI engine", ["auto", "offline", "online"], key="engine",
+    engines = ["auto", "offline", "online"] if has_key() else ["auto", "offline"]
+    engine = st.selectbox("AI engine", engines, key="engine",
                           format_func={"auto": "Auto — Gemini if a key is set", "offline": "Offline — local OCR only",
                                        "online": "Online — Gemini required"}.get)
 with e2:
@@ -193,33 +319,26 @@ with e2:
                 f"{'connected' if has_key() else 'not set — runs fully offline'}</div>", unsafe_allow_html=True)
 with e3:
     st.markdown("<div style='height:1.75rem'></div>", unsafe_allow_html=True)
-    go = st.button("Coordinate benefits ↗", type="primary", key="run", width="stretch")
+    go = st.button("Coordinate benefits ↗", type="primary", key="run", width="stretch", disabled=bool(blockers))
+if blockers:
+    st.caption("Still needed: " + ", ".join(blockers) + ".")
 
 
 def stage_inputs() -> Path | None:
-    """Write the chosen documents to a fresh folder under the canonical names the agent expects."""
+    """Write the chosen documents to a fresh folder under the canonical names and formats the agent expects."""
     folder = OUT_ROOT.parent / "ui-inputs" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     folder.mkdir(parents=True, exist_ok=True)
-    missing = []
     for slot in SLOTS:
-        target = folder / DOC_FILES[slot["kind"]]
-        if use_sample:
-            shutil.copy(SAMPLE / target.name, target)
-            continue
-        up = uploads.get(slot["kind"])
-        if up is None:
-            missing.append(slot["title"])
-            continue
-        if slot["fmt"] == "PDF":
-            target.write_bytes(up.getvalue())
-        else:  # normalise any accepted image format to the type the extractor and Gemini expect
-            Image.open(io.BytesIO(up.getvalue())).convert("RGB").save(target, slot["fmt"])
-    if not query.strip():
-        missing.append("your request")
-    if missing:
-        st.error("Please add: " + ", ".join(missing) + ".")
-        return None
-    (folder / QUERY_FILE).write_text(query.strip(), encoding="utf-8")
+        entry, target = docs[slot["kind"]], folder / DOC_FILES[slot["kind"]]
+        try:
+            if entry["sample"]:
+                shutil.copy(SAMPLE / target.name, target)
+            else:
+                save_upload(slot["kind"], entry["name"], entry["data"], target)
+        except Exception as exc:  # checked already, but a file can still fail to convert — say which one
+            st.error(f"{slot['title']}: could not be prepared ({exc}).")
+            return None
+    (folder / QUERY_FILE).write_text(final_query, encoding="utf-8")
     return folder
 
 

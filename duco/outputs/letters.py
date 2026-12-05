@@ -115,7 +115,7 @@ def justification(p: PreauthPacket, llm) -> tuple[str, str]:
             "clinically precise, formal and under 170 words. Do not add facts. Keep every code, date and amount "
             f"exactly as written.\n\n{base}")
     except LLMUnavailable:
-        return base, "template"
+        return base, "template (Gemini unavailable)"
     required = [*p.cpts, *p.icd10, *re.findall(r"₹[\d,]+", base)]
     if all(tok in text for tok in required):
         return text.replace("\n", " "), "gemini"

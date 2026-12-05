@@ -35,12 +35,50 @@ def test_app_runs_and_shows_results():
         os.environ["DUCO_MODE"] = "offline"
 
 
-def test_upload_mode_asks_for_missing_documents():
-    at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=60)
+def _upload_mode() -> AppTest:
+    at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=300)
     at.run()
     at.session_state["source"] = "Upload my own"
     at.run()
-    at.button(key="run").click()
-    at.run()
+    return at
+
+
+def _ready_rows(at: AppTest) -> str:
+    return next(m.value for m in at.markdown if "Ready to run" in m.value)
+
+
+def test_upload_mode_lists_what_is_missing_and_blocks_the_run():
+    at = _upload_mode()
     assert not at.exception
-    assert any("Please add" in e.value and "MRI" in e.value for e in at.error)
+    assert at.button(key="run").disabled
+    rows = _ready_rows(at)
+    for title in ("Physiotherapy invoice", "MRI / radiology report", "Surgeon's cost estimate"):
+        assert title in rows
+    assert rows.count("missing") == 3
+    assert any("Still needed" in c.value and "MRI" in c.value for c in at.caption)
+    assert at.text_area(key="query_text").value == ""  # the sample request is not carried into upload mode
+
+
+def test_upload_mode_fills_gaps_with_samples_and_runs_from_ticked_goals():
+    os.environ["DUCO_AUDIO_ENGINES"] = "none"
+    os.environ["DUCO_UI_OUT_DIR"] = str(ROOT / "outputs" / "ui-test")
+    try:
+        at = _upload_mode()
+        for kind in ("pt_invoice", "mri_report", "surgeon_estimate"):
+            at.checkbox(key=f"fill-{kind}").check()
+        at.run()
+        assert not at.exception and not at.button(key="run").disabled
+        rows = _ready_rows(at)
+        assert rows.count("sample ·") == 3 and "missing" not in rows
+        understood = next(m.value for m in at.markdown if "will work out" in m.value)
+        assert "who pays first for the surgery" in understood and "pre-authorization letters" in understood
+        at.selectbox(key="engine").set_value("offline")
+        at.button(key="run").click()
+        at.run()
+        assert not at.exception
+        state = at.session_state["duco_state"]
+        assert state.status == "done" and all(state.goals_met.values())
+        assert str(state.family_oop) == "5800"
+    finally:
+        os.environ.pop("DUCO_AUDIO_ENGINES", None)
+        os.environ.pop("DUCO_UI_OUT_DIR", None)

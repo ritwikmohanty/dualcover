@@ -131,6 +131,27 @@ class GeminiClient:
 
         return self._call("Gemini text call", self.model, call)
 
+    def transcribe(self, audio: bytes, mime_type: str) -> str:
+        """Turn a recorded voice note into plain text, word for word."""
+        from google.genai import types
+
+        def call() -> str:
+            resp = self._client.models.generate_content(
+                model=self.model,
+                contents=[types.Part.from_bytes(data=audio, mime_type=mime_type),
+                          "Transcribe this voice note word for word in the language spoken. It is addressed to "
+                          "an insurance assistant called DuCO-Agent; names that may come up include Priya, Aarav, "
+                          "Insurer1 (Plan A) and Insurer2 (Plan B). Return only the transcript: no labels, "
+                          "timestamps or commentary."],
+                config=types.GenerateContentConfig(temperature=0),
+            )
+            text = (resp.text or "").strip()
+            if not text:
+                raise ValueError("empty transcript")
+            return text
+
+        return self._call("Gemini transcription", self.model, call)
+
     def tts(self, text: str, voice: str = "Kore") -> bytes:
         """Synthesize speech; returns WAV bytes (24 kHz, 16-bit mono)."""
         from google.genai import types

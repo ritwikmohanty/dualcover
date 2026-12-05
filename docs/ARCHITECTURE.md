@@ -87,7 +87,8 @@ the caller falls back. Calls use the `v1beta` API (the SDK's default `v1` reject
 | Capability | Online | Offline fallback |
 |---|---|---|
 | Invoice and estimate extraction | Gemini vision, JSON schema | OpenCV + Tesseract + parsers |
-| MRI report | pdfplumber (deterministic) | same |
+| MRI report | pdfplumber text layer; OCR when the PDF is a scan or a photo (deterministic) | same |
+| Voice-note request (web app) | Gemini transcription into the editable request box | type it or upload a `.txt` |
 | Request understanding | Gemini, unioned with rules | rules |
 | Unknown billing line → CPT | Gemini suggestion, flagged unverified | left uncoded, flagged |
 | Letter justification prose | Gemini polish, accepted only if all codes and amounts survive | template |
