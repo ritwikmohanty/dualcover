@@ -180,9 +180,9 @@ def test_sample_inputs_pass_the_upload_checks():
 
 def test_gemini_text_never_contains_em_dashes():
     def generate_content(model, contents, config=None):
-        return SimpleNamespace(text="The ACL is torn — surgery is needed—soon.")
+        return SimpleNamespace(text="The ACL is torn \u2014 surgery is needed\u2014soon.")
 
     client = GeminiClient(api_key="test", model="m-flash", tts_model="m-tts")
     client._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
     assert client.generate_text("rewrite") == "The ACL is torn, surgery is needed, soon."
-    assert "—" not in client.transcribe(b"RIFF", "audio/wav")
+    assert "\u2014" not in client.transcribe(b"RIFF", "audio/wav")
