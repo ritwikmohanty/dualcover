@@ -28,10 +28,22 @@ Requirements: macOS or Linux, **Python 3.12**, Tesseract, poppler (`brew install
 
 ```bash
 make setup     # .venv + dependencies + git hooks
-make test      # 63 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
+make test      # 86 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
 make demo      # full agent run → outputs/
 make ui        # web app at http://localhost:8501 — upload documents or use the sample case
 ```
+
+**What the web app accepts.** Every upload is opened and checked before the run, and problems are reported on its
+card in plain words. The run button stays disabled until all four inputs are usable.
+
+| Input | Accepted | Handling |
+|---|---|---|
+| Invoice, surgeon's estimate | PNG, JPG, HEIC, WEBP, TIFF, BMP, PDF | Phone photos are turned upright from EXIF; photos over 3000 px are scaled down; a scanned PDF keeps its original page image, other PDFs are rendered at 200 dpi; extra pages are flagged |
+| MRI / radiology report | PDF with a text layer, scanned PDF, or a photo | Text layer when present, otherwise OCR at 300 dpi |
+| Your request | Typed, a `.txt` transcript (UTF-8, UTF-16 or Windows-1252), or a voice note recorded or uploaded (WAV, MP3, M4A, OGG, WEBM, AAC, FLAC) | Voice notes are transcribed by Gemini into the request box, where they can be edited. Tick boxes add any goal the text leaves out |
+
+Low-resolution photos get a warning. Damaged, empty, password-protected or unsupported files get a reason. A card
+left empty can use the sample file, and the samples can be downloaded as a zip to try the upload path.
 
 **Online vs offline.** `cp .env.example .env` and add a `GEMINI_API_KEY` to turn on Gemini for:
 - vision extraction
@@ -58,6 +70,7 @@ poppler on the server.
    ```toml
    GEMINI_API_KEY = "your-key"
    GEMINI_MODEL = "gemini-2.5-flash"
+   GEMINI_TIMEOUT_S = "25"
    ```
    Without a key the app still runs fully offline (OCR, templates, gTTS audio).
 3. Keep the app's sharing limited to the people who will demo it: anyone who can open it can spend your Gemini quota.
@@ -104,7 +117,7 @@ graph TD
 - **Extraction (multi-modal):**
   - Gemini vision with schema-constrained JSON when a key is set.
   - Otherwise OpenCV cleanup (lighting flattening, deskew, table-rule removal) feeds Tesseract.
-  - pdfplumber reads the MRI report.
+  - pdfplumber reads the MRI report's text layer; a scanned or photographed report is read with OCR.
   - CPT/ICD-10 codes are inferred from descriptions (97161, 97110 → M54.50; MRI findings → S83.511A, S83.241A).
 - **Validator (reflection):** checks that line items sum to totals, every CPT has a supporting diagnosis, the knee side matches across documents and confidence is high enough.
   - On a live run the crumpled invoice fails this check: one amount is unreadable.
@@ -161,7 +174,7 @@ duco/
 app/            Streamlit dashboard
 scripts/        mock input generator, git hooks
 inputs/         the four mock inputs
-tests/          63 tests (pytest + hypothesis + Streamlit AppTest)
+tests/          86 tests (pytest + hypothesis + Streamlit AppTest)
 ```
 
 > All people, providers, policies and identifiers are fictitious. Decision support only; amounts follow the
