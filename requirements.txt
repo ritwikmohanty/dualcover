@@ -1,2 +1,3 @@
-# Used by Streamlit Community Cloud: installs this project and all its dependencies from pyproject.toml.
-.
+# Used by Streamlit Community Cloud. Editable install: the app imports duco straight from the repository,
+# so every redeploy runs the code that was pushed; dependencies come from pyproject.toml.
+-e .
