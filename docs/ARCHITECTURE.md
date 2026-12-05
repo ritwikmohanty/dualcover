@@ -40,13 +40,13 @@ graph TD;
 | `fix_packets` | `agent/nodes/preflight.py` | Fixer (facts from documents and adjudication only) | How each finding is resolved |
 | `outputs` | `agent/nodes/outputs.py` | ReportLab, Plotly, TTS engines, Jinja2 | — |
 | `goal_check` | `agent/nodes/goal_check.py` | — | `done` vs `incomplete` |
-| `human_review` | `agent/nodes/goal_check.py` | — | Safe stop with the reasons |
+| `human_review` | `agent/nodes/goal_check.py` | — | Safe stop with the reasons; the web app asks for the missing value and re-runs with `corrections.json` |
 
 ## Loops and limits
 
 | Loop | Trigger | Limit | On exhaustion |
 |---|---|---|---|
-| validate → extract | Low confidence, totals mismatch, uncoded line, laterality conflict, unsupported CPT | 2 extraction passes | `human_review` |
+| validate → extract | Low confidence, totals mismatch, uncoded line, laterality conflict, unsupported CPT, missing date | 2 extraction passes; a retry keeps fields other readings agree on | `human_review` |
 | Insurer API retry | 429 / 5xx / network error | 3 attempts, exponential backoff | `human_review` |
 | preflight ↔ fix_packets | Any high/medium finding | 3 audit rounds | Outputs produced, packets **not** submitted, goal unmet |
 

@@ -28,7 +28,7 @@ Requirements: macOS or Linux, **Python 3.12**, Tesseract, poppler (`brew install
 
 ```bash
 make setup     # .venv + dependencies + git hooks
-make test      # 86 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
+make test      # 92 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
 make demo      # full agent run → outputs/
 make ui        # web app at http://localhost:8501 — upload documents or use the sample case
 ```
@@ -122,7 +122,12 @@ graph TD
 - **Validator (reflection):** checks that line items sum to totals, every CPT has a supporting diagnosis, the knee side matches across documents and confidence is high enough.
   - On a live run the crumpled invoice fails this check: one amount is unreadable.
   - The agent re-extracts that invoice with aggressive preprocessing and it then passes.
-  - If a document can't be fixed, the run escalates to human review. It never guesses.
+  - A retry never throws away what an earlier reading got right: a field one reading cannot make out is taken from
+    another reading of the same document (the previous attempt, or standard OCR when the retry used aggressive
+    cleanup), but only when those readings agree.
+  - If a document still can't be fixed, the run escalates to human review. It never guesses. In the web app the
+    review page asks for exactly what is missing (for example the planned surgery date), records it in
+    `corrections.json` next to the inputs, and continues the run; the trace marks the value as supplied by the reviewer.
 - **Coverage:** retrying client for the FastAPI mock insurers. Insurer2 deliberately returns a 503 once, so you can see the retry in the trace.
 - **COB engine:** deterministic `Decimal` math (see [docs/COB_RULES.md](docs/COB_RULES.md)) covering:
   - which plan pays first (NAIC rule: your employer's plan before your spouse's)
@@ -174,7 +179,7 @@ duco/
 app/            Streamlit dashboard
 scripts/        mock input generator, git hooks
 inputs/         the four mock inputs
-tests/          86 tests (pytest + hypothesis + Streamlit AppTest)
+tests/          92 tests (pytest + hypothesis + Streamlit AppTest)
 ```
 
 > All people, providers, policies and identifiers are fictitious. Decision support only; amounts follow the

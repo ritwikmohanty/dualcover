@@ -21,6 +21,7 @@ DOC_FILES: dict[str, str] = {
     "surgeon_estimate": "surgeon_estimate.jpg",
 }
 QUERY_FILE = "user_query.txt"
+CORRECTIONS_FILE = "corrections.json"  # values a person supplied after the agent stopped for human review
 
 MAX_EXTRACTION_ATTEMPTS = 2
 MAX_PREFLIGHT_ROUNDS = 3

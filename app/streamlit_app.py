@@ -6,6 +6,7 @@ Launch with ``make ui``. Design: light editorial layout (serif headlines, thin r
 from __future__ import annotations
 
 import io
+import json
 import os
 import shutil
 import zipfile
@@ -17,7 +18,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from duco.agent import MissingInputError, run
-from duco.agent.state import DOC_FILES, QUERY_FILE
+from duco.agent.state import CORRECTIONS_FILE, DOC_FILES, QUERY_FILE
 from duco.agent.trace import TraceEvent
 from duco.extract.transcript import parse_query_rules
 from duco.intake import (
@@ -65,7 +66,7 @@ st.markdown("""
 @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 :root { --ink:#111111; --muted:#5f5f5f; --rule:#e4e4e1; --paper:#ffffff; --bg:#fafaf8; --blue:#2b5bd7; --blue-ink:#1d43a8; }
 html, body, [data-testid="stAppViewContainer"] { background: var(--bg); }
-[data-testid="stAppViewContainer"] *:not([data-testid="stIconMaterial"]):not(.material-symbols-rounded) { font-family: 'Inter', system-ui, sans-serif; }
+[data-testid="stAppViewContainer"] *:not([data-testid="stIconMaterial"]):not([data-testid^="stExpanderIcon"]):not(.material-symbols-rounded) { font-family: 'Inter', system-ui, sans-serif; }
 [data-testid="stHeader"] { background: transparent; }
 .block-container { max-width: 1180px; padding-top: 1.2rem; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule);
   background: var(--bg); }
@@ -342,24 +343,33 @@ def stage_inputs() -> Path | None:
     return folder
 
 
+def run_agent(folder: Path, out: Path, mode: str):
+    """Run the agent with live progress; ``None`` when it could not start."""
+    with st.status("DuCO-Agent is working…", expanded=True) as box:
+        def on_event(ev: TraceEvent) -> None:
+            if ev.kind != "end":
+                box.markdown(f"<span style='font-size:0.85rem'>{KIND_ICON[ev.kind]} <b>{ev.node}</b> — "
+                             f"{ev.message}</span>", unsafe_allow_html=True)
+        try:
+            result = run(folder, out, mode=mode, on_event=on_event)
+        except (MissingInputError, LLMUnavailable, OSError, ValueError) as exc:
+            box.update(label=f"Could not run: {exc}", state="error")
+            return None
+        label = {"done": "Done — all goals met", "incomplete": "Finished with unmet goals",
+                 "needs_human_review": "Stopped for human review"}[result.status]
+        box.update(label=label, state="complete" if result.status == "done" else "error", expanded=False)
+    return result
+
+
 if go:
     folder = stage_inputs()
     if folder is not None:
-        with st.status("DuCO-Agent is working…", expanded=True) as box:
-            def on_event(ev: TraceEvent) -> None:
-                if ev.kind != "end":
-                    box.markdown(f"<span style='font-size:0.85rem'>{KIND_ICON[ev.kind]} <b>{ev.node}</b> — "
-                                 f"{ev.message}</span>", unsafe_allow_html=True)
-            try:
-                # One output folder per run, so visitors of a shared deployment never overwrite each other's files.
-                state = run(folder, OUT_ROOT / folder.name, mode=engine, on_event=on_event)
-            except (MissingInputError, LLMUnavailable, OSError, ValueError) as exc:
-                box.update(label=f"Could not run: {exc}", state="error")
-                st.stop()
-            label = {"done": "Done — all goals met", "incomplete": "Finished with unmet goals",
-                     "needs_human_review": "Stopped for human review"}[state.status]
-            box.update(label=label, state="complete" if state.status == "done" else "error", expanded=False)
-        st.session_state["duco_state"] = state
+        # One output folder per run, so visitors of a shared deployment never overwrite each other's files.
+        result = run_agent(folder, OUT_ROOT / folder.name, engine)
+        if result is None:
+            st.stop()
+        st.session_state["duco_state"] = result
+        st.session_state["duco_engine"] = engine
 
 state = st.session_state.get("duco_state")
 if state is None:
@@ -369,9 +379,55 @@ if state is None:
 
 if state.status == "needs_human_review":
     section("02", "Needs a human")
-    st.error("The agent stopped instead of guessing. Please check:")
-    for r in state.review_reasons:
-        st.markdown(f"- {r}")
+    titles = {s["kind"]: s["title"] for s in SLOTS}
+    reasons = "".join(f"<li><b>{titles.get(r.split(':')[0], r.split(':')[0])}</b> — {r.split(': ', 1)[-1]}</li>"
+                      for r in state.review_reasons)
+    st.markdown('<div class="summary"><div class="tag">Why the agent stopped</div><ol>' + reasons + "</ol>"
+                "It stops rather than guess a value that decides who pays and how much. Enter what it could not "
+                "read below, or upload a clearer photo above and run again.</div>", unsafe_allow_html=True)
+    docs_read = state.documents
+    need_est = any(r.startswith("surgeon_estimate: planned procedure date") for r in state.review_reasons)
+    need_inv = any(r.startswith("pt_invoice: service dates") for r in state.review_reasons)
+    if need_est or need_inv:
+        with st.form("review"):
+            st.markdown("**Fill in what the documents show**")
+            corrections: dict[str, dict] = {}
+            if need_est:
+                planned = st.date_input("Planned surgery date (on the surgeon's estimate)", value=None,
+                                        format="DD/MM/YYYY", key="fix-est-date")
+            if need_inv:
+                c1, c2 = st.columns(2)
+                first = c1.date_input("First physiotherapy session (on the invoice)", value=None,
+                                      format="DD/MM/YYYY", key="fix-inv-first")
+                last = c2.date_input("Last physiotherapy session", value=None, format="DD/MM/YYYY",
+                                     key="fix-inv-last")
+            submitted = st.form_submit_button("Continue with these details ↗", type="primary")
+        if submitted:
+            if need_est and planned:
+                corrections["surgeon_estimate"] = {"service_dates": [planned.isoformat()]}
+            if need_inv and first and last and first <= last:
+                corrections["pt_invoice"] = {"service_dates": [first.isoformat(), last.isoformat()]}
+            if len(corrections) < need_est + need_inv:
+                st.error("Please enter every date shown above (the last session cannot be before the first).")
+            else:
+                folder = Path(state.inputs_dir)
+                path = folder / CORRECTIONS_FILE
+                saved = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+                path.write_text(json.dumps({**saved, **corrections}, indent=1), encoding="utf-8")
+                attempt = st.session_state.get("review_round", 0) + 1
+                st.session_state["review_round"] = attempt
+                result = run_agent(folder, OUT_ROOT / f"{folder.name}-review{attempt}",
+                                   st.session_state.get("duco_engine", engine))
+                if result is not None:
+                    st.session_state["duco_state"] = result
+                    st.rerun()
+    with st.expander("What the agent read and tried"):
+        st.dataframe(pd.DataFrame([{"": KIND_ICON[e.kind], "Step": e.node, "Event": e.kind, "Detail": e.message}
+                                   for e in state.trace if e.kind != "end"]), hide_index=True, width="stretch",
+                     height=360)
+        for kind, doc in docs_read.items():
+            st.markdown(f"**{titles.get(kind, kind)}** — read via {doc.source}, confidence {doc.confidence:.2f}"
+                        + "".join(f"\n- {n}" for n in doc.notes))
     st.stop()
 
 # ------------------------------------------------------------------ 02 outcome
