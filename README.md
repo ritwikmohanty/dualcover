@@ -28,7 +28,7 @@ Requirements: macOS or Linux, **Python 3.12**, Tesseract, poppler (`brew install
 
 ```bash
 make setup     # .venv + dependencies + git hooks
-make test      # 92 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
+make test      # 94 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
 make demo      # full agent run → outputs/
 make ui        # web app at http://localhost:8501 (upload documents or use the sample case)
 ```
@@ -73,7 +73,7 @@ poppler on the server.
    GEMINI_TIMEOUT_S = "25"
    ```
    Without a key the app still runs fully offline (OCR, templates, gTTS audio).
-3. Keep the app's sharing limited to the people who will demo it: anyone who can open it can spend your Gemini quota.
+3. If you set a key, limit who can open the app: every visitor spends your Gemini quota.
 
 Each run writes to its own folder, so several people can use the deployed app at once. Vercel is not suitable: the
 agent needs system OCR binaries and a long-running server.
@@ -179,8 +179,12 @@ duco/
 app/            Streamlit dashboard
 scripts/        mock input generator, git hooks
 inputs/         the four mock inputs
-tests/          92 tests (pytest + hypothesis + Streamlit AppTest)
+tests/          94 tests (pytest + hypothesis + Streamlit AppTest)
 ```
 
 > All people, providers, policies and identifiers are fictitious. Decision support only; amounts follow the
 > mock policy terms.
+
+## Author
+
+Designed and built by [Ritwik Mohanty](https://github.com/ritwikmohanty).
