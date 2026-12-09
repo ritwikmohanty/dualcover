@@ -1,4 +1,4 @@
-# DuCO-Agent architecture
+# DualCover architecture
 
 ## The graph
 

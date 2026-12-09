@@ -152,7 +152,7 @@ def render_letter_pdf(p: PreauthPacket, state, path: Path, llm=None, today: date
         Paragraph(f"{sender[1]}<br/>{sender[2]}", st["sub"]),
         HRFlowable(width="100%", color=NAVY, thickness=1.4, spaceBefore=5, spaceAfter=8),
         Table([[Paragraph(f"To,<br/><b>Pre-Authorization &amp; Claims Department</b><br/>{p.insurer_name}", st["body"]),
-                Paragraph(f"Date: {today:%d %B %Y}<br/>Our ref: DUCO/{p.packet_id}"
+                Paragraph(f"Date: {today:%d %B %Y}<br/>Our ref: DUALCOVER/{p.packet_id}"
                           + (f"<br/>Insurer ref: {p.submitted_ref}" if p.submitted_ref else ""), st["right"])]],
               colWidths=[105 * mm, 65 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP")]),
         Spacer(1, 6),
@@ -215,7 +215,7 @@ def _footer(state) -> str:
     blocking = [f for f in state.findings if getattr(f, "severity", "") in {"high", "medium"}]
     audit = ("the packet passed a pre-submission denial audit" if not blocking
              else f"WARNING: {len(blocking)} unresolved denial-audit finding(s); do not submit before review")
-    return ("Prepared with DuCO-Agent from the patient's documents; codes and amounts were validated and "
+    return ("Prepared with DualCover from the patient's documents; codes and amounts were validated and "
             f"{audit}. To be reviewed and signed by the sender before submission. Contains confidential health "
             "information.")
 
@@ -225,7 +225,7 @@ def render_letter_md(p: PreauthPacket, state, path: Path, just_text: str) -> Non
     claim = next(c for c in state.claims if c.claim_id == p.claim_id)
     plain = lambda s: re.sub(r"<[^>]+>", "", s)  # noqa: E731
     lines = [f"# {PURPOSE_TITLE[p.purpose]}", "", f"**To:** Pre-Authorization & Claims Department, {p.insurer_name}  ",
-             f"**From:** {SENDERS[p.purpose][0]}  ", f"**Ref:** DUCO/{p.packet_id}"
+             f"**From:** {SENDERS[p.purpose][0]}  ", f"**Ref:** DUALCOVER/{p.packet_id}"
              + (f" · insurer ref {p.submitted_ref}" if p.submitted_ref else ""), "",
              f"| Patient | {patient['name']} ({patient['age_sex']}) |", "|---|---|",
              f"| Policy / member | {p.policy_number} / {p.member_id} |",

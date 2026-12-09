@@ -164,11 +164,11 @@ def test_voice_note_is_transcribed_by_gemini():
 
     def generate_content(model, contents, config=None):
         seen.update(model=model, mime=contents[0].inline_data.mime_type, size=len(contents[0].inline_data.data))
-        return SimpleNamespace(text="  Hi DuCO-Agent, I need knee surgery.  ")
+        return SimpleNamespace(text="  Hi DualCover, I need knee surgery.  ")
 
     client = GeminiClient(api_key="test", model="m-flash", tts_model="m-tts")
     client._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
-    assert client.transcribe(b"RIFF....WAVE", "audio/wav") == "Hi DuCO-Agent, I need knee surgery."
+    assert client.transcribe(b"RIFF....WAVE", "audio/wav") == "Hi DualCover, I need knee surgery."
     assert seen == {"model": "m-flash", "mime": "audio/wav", "size": 12}
 
 

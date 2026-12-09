@@ -146,7 +146,7 @@ class GeminiClient:
                 model=self.model,
                 contents=[types.Part.from_bytes(data=audio, mime_type=mime_type),
                           "Transcribe this voice note word for word in the language spoken. It is addressed to "
-                          "an insurance assistant called DuCO-Agent; names that may come up include Priya, Aarav, "
+                          "an insurance assistant called DualCover; names that may come up include Priya, Aarav, "
                           "Insurer1 (Plan A) and Insurer2 (Plan B). Return only the transcript: no labels, "
                           "timestamps or commentary."],
                 config=types.GenerateContentConfig(temperature=0),

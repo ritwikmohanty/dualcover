@@ -1,7 +1,7 @@
 from tests.conftest import INPUTS, load_script
 
 BRIEF_QUERY = (
-    "Hi DuCO-Agent, I need to get my knee operated on soon, and Priya has some physical therapy "
+    "Hi DualCover, I need to get my knee operated on soon, and Priya has some physical therapy "
     "bills lying around. We have Insurer1 (Plan A) and Insurer2 (Plan B). Can you help us figure "
     "out which plan pays first for my surgery and her bills? How much will we actually have to pay "
     "out of our own pocket? Also, we need the pre-auth letters generated for both insurers so we "

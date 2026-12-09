@@ -1,6 +1,6 @@
 # Coordination of Benefits: rules and worked example
 
-DuCO-Agent's money math is **deterministic Python** (`duco/cob/`). The LLM never computes amounts.
+DualCover's money math is **deterministic Python** (`duco/cob/`). The LLM never computes amounts.
 All values are `Decimal` rupees, rounded half-up to whole rupees after every step.
 
 ## 1. Which plan pays first
@@ -14,7 +14,7 @@ as an employee/subscriber is **primary**. The plan that covers them as a depende
 | ACL + meniscus surgery ₹4,50,000 | Aarav | Plan B (Insurer2) | Plan A (Insurer1) | **B** | A |
 
 > India note: IRDAI's contribution clause lets a policyholder with several indemnity policies choose which
-> insurer settles first. DuCO-Agent reports the NAIC order as the answer and shows the alternative only as
+> insurer settles first. DualCover reports the NAIC order as the answer and shows the alternative only as
 > an informational comparison.
 
 ## 2. Plans
@@ -76,7 +76,7 @@ service-date order, so earlier claims affect later ones.
 
 ### Family
 
-| | Without coordination (primary only) | With DuCO-Agent COB |
+| | Without coordination (primary only) | With DualCover COB |
 |---|---|---|
 | Priya | ₹14,800 | ₹5,800 |
 | Aarav | ₹1,50,000 | ₹0 |

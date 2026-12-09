@@ -1,4 +1,4 @@
-"""DuCO-Agent web app: upload a family's medical documents, run the agent, review every output.
+"""DualCover web app: upload a family's medical documents, run the agent, review every output.
 
 Launch with ``make ui``. Design: light editorial layout (serif headlines, thin rules, mono labels, one blue accent).
 """
@@ -82,7 +82,7 @@ SLOTS = [
 FORMATS = "PNG, JPG, HEIC, WEBP, TIFF, BMP or PDF · up to 25 MB"
 STATUS_PILL = {"ready": ("ok", "Ready"), "warn": ("hold", "Check"), "error": ("err", "Can't use")}
 
-st.set_page_config(page_title="DuCO-Agent", page_icon="✳", layout="wide",
+st.set_page_config(page_title="DualCover", page_icon="✳", layout="wide",
                    initial_sidebar_state="collapsed")
 
 st.markdown("""
@@ -172,7 +172,7 @@ st.markdown(f"""
 <div class="tag">Coordination of benefits · {'Gemini connected' if has_key() else 'offline mode'}</div></div>
 <div class="hero">
 <h1>Two policies. One family.<br><i>No surprise bills.</i></h1>
-<p class="lead">DuCO-Agent reads your medical bills, scans and reports, asks both insurers what you are covered for,
+<p class="lead">DualCover reads your medical bills, scans and reports, asks both insurers what you are covered for,
 works out which plan pays first and exactly what you owe, then writes the pre-authorization letters for you.</p>
 <p class="sub">Every rupee is computed by deterministic, tested rules. The AI reads and writes; it never does the maths.</p>
 <span class="chip">&gt; duco run --inputs inputs --mode auto</span>
@@ -291,12 +291,12 @@ if final_query:
     intent = parse_query_rules(final_query)
     asks = {"primacy_surgery": "who pays first for the surgery", "primacy_pt": "who pays first for the physiotherapy",
             "oop_estimate": "what you will pay", "preauth_letters": "pre-authorization letters"}
-    st.markdown('<div class="understood">DuCO-Agent will work out: <b>'
+    st.markdown('<div class="understood">DualCover will work out: <b>'
                 + ("</b> · <b>".join(asks[g] for g in intent.goals) or "nothing yet") + "</b>"
                 + (f" &nbsp;|&nbsp; for <b>{', '.join(p.title() for p in intent.patients)}</b>" if intent.patients else "")
                 + "</div>", unsafe_allow_html=True)
 
-with st.expander("What DuCO-Agent can read"):
+with st.expander("What DualCover can read"):
     st.markdown(f"""
 | Input | Formats | What is extracted |
 |---|---|---|
@@ -369,7 +369,7 @@ def stage_inputs() -> Path | None:
 
 def run_agent(folder: Path, out: Path, mode: str):
     """Run the agent with live progress; ``None`` when it could not start."""
-    with st.status("DuCO-Agent is working…", expanded=True) as box:
+    with st.status("DualCover is working…", expanded=True) as box:
         def on_event(ev: TraceEvent) -> None:
             if ev.kind != "end":
                 box.markdown(f"<span style='font-size:0.85rem'>{KIND_ICON[ev.kind]} <b>{ev.node}</b>: "

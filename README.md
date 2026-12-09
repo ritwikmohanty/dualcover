@@ -1,9 +1,9 @@
-# DuCO-Agent
+# DualCover
 
 **An agentic, multi-modal Coordination-of-Benefits assistant for dual-covered families.**
 
 Priya and Aarav Sen each have an employer health policy and are enrolled as dependents on each other's plan.
-Aarav needs ACL reconstruction (₹4,50,000), and Priya has an unpaid physiotherapy bill (₹30,000). DuCO-Agent:
+Aarav needs ACL reconstruction (₹4,50,000), and Priya has an unpaid physiotherapy bill (₹30,000). DualCover:
 
 1. reads their four documents: a crumpled scanned invoice, an MRI PDF, a phone photo of the surgeon's estimate and a voice transcript;
 2. queries both insurers' APIs;
@@ -11,7 +11,7 @@ Aarav needs ACL reconstruction (₹4,50,000), and Priya has an unpaid physiother
 4. red-teams the claim packets for denial risk and fixes them;
 5. writes the pre-authorization letters, a cost-flow diagram, a bilingual audio briefing and a report.
 
-| | Without coordination | **With DuCO-Agent** |
+| | Without coordination | **With DualCover** |
 |---|---:|---:|
 | Aarav: knee surgery ₹4,50,000 | ₹1,50,000 | **₹0** |
 | Priya: physiotherapy ₹30,000 | ₹14,800 | **₹5,800** |
@@ -28,7 +28,7 @@ Requirements: macOS or Linux, **Python 3.12**, Tesseract, poppler (`brew install
 
 ```bash
 make setup     # .venv + dependencies + git hooks
-make test      # 92 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
+make test      # 94 tests: golden INR amounts, invariants, OCR, agent loops, outputs, UI
 make demo      # full agent run → outputs/
 make ui        # web app at http://localhost:8501 (upload documents or use the sample case)
 ```
@@ -73,7 +73,7 @@ poppler on the server.
    GEMINI_TIMEOUT_S = "25"
    ```
    Without a key the app still runs fully offline (OCR, templates, gTTS audio).
-3. Keep the app's sharing limited to the people who will demo it: anyone who can open it can spend your Gemini quota.
+3. If you set a key, limit who can open the app: every visitor spends your Gemini quota.
 
 Each run writes to its own folder, so several people can use the deployed app at once. Vercel is not suitable: the
 agent needs system OCR binaries and a long-running server.
@@ -179,8 +179,12 @@ duco/
 app/            Streamlit dashboard
 scripts/        mock input generator, git hooks
 inputs/         the four mock inputs
-tests/          92 tests (pytest + hypothesis + Streamlit AppTest)
+tests/          94 tests (pytest + hypothesis + Streamlit AppTest)
 ```
 
 > All people, providers, policies and identifiers are fictitious. Decision support only; amounts follow the
 > mock policy terms.
+
+## Author
+
+Designed and built by [Ritwik Mohanty](https://github.com/ritwikmohanty).

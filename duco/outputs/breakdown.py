@@ -64,7 +64,7 @@ def render_breakdown(state, out: Path) -> dict[str, Path]:
     json_path = out / "breakdown.json"
     json_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    lines = ["# DuCO-Agent financial breakdown", "",
+    lines = ["# DualCover financial breakdown", "",
              "| Claim | Billed | Primary pays | Secondary pays | You pay |", "|---|---:|---:|---:|---:|",
              *[_row(r) for r in state.results], "",
              f"**Family out-of-pocket: {inr(state.family_oop)}** (without coordinating benefits: "

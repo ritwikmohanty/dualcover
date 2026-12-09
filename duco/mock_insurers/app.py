@@ -18,7 +18,7 @@ from duco.models import Enrollment, MemberAccumulator, PlanPolicy
 
 
 def create_app(fail_first_eligibility: bool = True) -> FastAPI:
-    api = FastAPI(title="DuCO Mock Insurers", version="1.0.0")
+    api = FastAPI(title="DualCover Mock Insurers", version="1.0.0")
     state: dict[str, Any] = {
         "eligibility_calls": {"insurer2": 0},
         "preauth_counters": {k: itertools.count(1) for k in data.POLICIES},

@@ -14,7 +14,7 @@ from duco.agent.trace import TraceEvent
 from duco.llm.gemini import LLMUnavailable
 from duco.models import inr
 
-app = typer.Typer(add_completion=False, help="DuCO-Agent: dual coverage coordination of benefits.")
+app = typer.Typer(add_completion=False, help="DualCover: dual coverage coordination of benefits.")
 console = Console()
 
 STYLE = {"start": "bold cyan", "tool": "white", "decision": "green", "retry": "yellow", "fallback": "yellow",
@@ -47,7 +47,7 @@ def _one_line(exc: BaseException) -> str:
 
 @app.callback()
 def main() -> None:
-    """DuCO-Agent CLI."""
+    """DualCover CLI."""
 
 
 @app.command("run")

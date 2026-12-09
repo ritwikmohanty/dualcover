@@ -1,4 +1,4 @@
-"""LangGraph state for DuCO-Agent and the per-run context (tools that are not state)."""
+"""LangGraph state for DualCover and the per-run context (tools that are not state)."""
 
 from __future__ import annotations
 

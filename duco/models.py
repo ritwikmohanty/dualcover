@@ -1,4 +1,4 @@
-"""Domain models shared by every DuCO-Agent component.
+"""Domain models shared by every DualCover component.
 
 All monetary values are ``Decimal`` rupees. Models are pydantic v2 so they validate on construction
 and serialise cleanly into the agent trace, the JSON breakdown and the mock insurer APIs.

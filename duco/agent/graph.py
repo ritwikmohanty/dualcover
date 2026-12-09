@@ -1,4 +1,4 @@
-"""DuCO-Agent LangGraph: nodes, conditional edges and validation loops."""
+"""DualCover LangGraph: nodes, conditional edges and validation loops."""
 
 from __future__ import annotations
 
